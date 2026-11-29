@@ -112,7 +112,8 @@ export const en = {
   now: "Now",
   updatedNow: "Updated now",
   feelsLike: "Feels like",
-  aiAnalysis: "AI Meteo Analysis",
+  aiAnalysis: "AI Weather Analysis",
+  aiAnalysisLoading: "Preparing the AI analysis…",
   aiConfidence: "Model Consensus",
   aiConfidenceMod: "Model Divergence",
   aiConfidenceLow: "High Uncertainty",
@@ -359,7 +360,7 @@ export const en = {
     step3Text: "Radar, satellite and lightning (detected from space over Europe and Africa, and by ground networks over the Americas) show what is happening right now: if it's raining where the model didn't expect it, when the rain will start or stop, or if there's lightning nearby, the app tells you. You also see the official warnings for the United States, Spain, Catalonia, France, Portugal, Germany and Italy, always with the source cited and translated when needed.",
     step4Title: "AI summary",
     step4Badge: "Next 6 hours",
-    step4Text: "An AI (Google Gemini, with Groq as backup) reads the already-calculated data for the next 6 hours and sums up what matters, with a warning level and a tip or two. It doesn't make up the numbers: they come from the models. Fixed rules check the same hours and, if they see more risk than the AI reports, their level wins, with the reason and the figure shown below. While the answer is on its way, or if the AI doesn't respond, you see a summary built from these rules.",
+    step4Text: "An AI (Google Gemini, with Groq as backup) reads the already-calculated data for the next 6 hours and sums up what matters, with a warning level and a tip or two. It doesn't make up the numbers: they come from the models. Fixed rules check the same hours and, if they see more risk than the AI reports, their level wins, with the reason and the figure shown below. If the AI doesn't respond, you see a summary built from these rules instead.",
     noteTitle: "Transparency note:",
     noteText: "Meteorology works with probabilities. This comparison helps you decide with more information, but it doesn't replace your own judgement: always watch how the sky and your surroundings are changing.",
     close: "Got it"

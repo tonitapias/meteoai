@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { TypewriterText } from './TypewriterText';
+import { AIInsightsSkeleton } from './AIInsightsSkeleton';
 import { TRANSLATIONS, Language } from '../translations';
 import { AICacheData, TacticalTip, TacticalRiskLevel, TacticalHazardType } from '../services/geminiService';
 import { formatRiskDetail } from '../utils/riskDetailText';
@@ -429,24 +430,6 @@ const InsightTip = ({ tip, index }: { tip: TacticalTip | string; index: number }
     );
 };
 
-const InsightSkeleton = () => (
-    <div className="flex flex-col gap-4 w-full h-full p-4 sm:p-6 animate-pulse">
-        <div className="flex justify-between items-center mb-1 sm:mb-2">
-            <div className="h-4 w-28 sm:w-32 bg-slate-800/80 rounded"></div>
-            <div className="h-7 w-28 bg-slate-800/80 rounded-full"></div>
-        </div>
-        <div className="space-y-3">
-            <div className="h-4 sm:h-5 w-3/4 bg-slate-800/60 rounded"></div>
-            <div className="h-4 sm:h-5 w-full bg-slate-800/60 rounded"></div>
-            <div className="h-4 sm:h-5 w-5/6 bg-slate-800/60 rounded"></div>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2 mt-2">
-            <div className="h-10 w-full sm:w-48 bg-slate-800/50 rounded-xl"></div>
-            <div className="h-10 w-full sm:w-44 bg-slate-800/50 rounded-xl"></div>
-        </div>
-    </div>
-);
-
 const InsightError = ({ ui, onRetry }: { ui: LocalUIText; onRetry?: () => void }) => (
     <div className="flex flex-col items-center justify-center w-full h-full p-5 sm:p-6 text-center animate-in fade-in duration-500">
         <div className="p-3 bg-slate-900/80 rounded-full mb-3 border border-white/10 shadow-inner">
@@ -483,12 +466,9 @@ export default function AIInsights({ analysis, lang, isLoading = false, hasError
         );
     }
 
+    // Sense anàlisi encara: la IA està responent (el resum local només surt si no respon, vegeu useWeatherAI).
     if (isLoading || !analysis) {
-        return (
-            <div className="flex-1 w-full bg-slate-950/60 border border-white/10 rounded-2xl sm:rounded-3xl min-h-[200px] sm:min-h-[220px] transform-gpu translate-z-0 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-                <InsightSkeleton />
-            </div>
-        );
+        return <AIInsightsSkeleton lang={lang} />;
     }
 
     // Abans es feia analysis.source?.includes('Gemini'), però 'source' val

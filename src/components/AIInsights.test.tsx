@@ -179,3 +179,27 @@ describe('AIInsights — on surt l\'explicació de la insígnia i com es tanca',
         expect(screen.queryByRole('note')).toBeNull();
     });
 });
+
+// Mentre la IA respon, l'anàlisi és null (vegeu useWeatherAI): la targeta és l'esquelet, no el resum local.
+describe("AIInsights — l'esquelet mentre la IA respon", () => {
+    it("sense anàlisi, l'esquelet amb el títol de la targeta i un avís per al lector de pantalla", () => {
+        render(<AIInsights lang="ca" analysis={null} />);
+        const skeleton = screen.getByTestId('ai-insights-skeleton');
+        expect(skeleton.getAttribute('role')).toBe('status');
+        expect(skeleton.getAttribute('aria-busy')).toBe('true');
+        expect(skeleton.textContent).toContain('Anàlisi Meteo IA | +6H');
+        expect(screen.getByText("Preparant l'anàlisi de la IA…").className).toContain('sr-only');
+        expect(screen.queryByText('TEMPS TRANQUIL')).toBeNull();
+    });
+
+    it("l'avís va en l'idioma de l'usuari", () => {
+        render(<AIInsights lang="fr" analysis={null} />);
+        expect(screen.getByText("Préparation de l'analyse IA…")).toBeTruthy();
+    });
+
+    it("quan arriba l'anàlisi, l'esquelet se'n va", () => {
+        render(<AIInsights lang="ca" analysis={analysis({ risk_level: 'GREEN', hazard_type: 'NONE' })} />);
+        expect(screen.queryByTestId('ai-insights-skeleton')).toBeNull();
+        expect(screen.getByText('TEMPS TRANQUIL')).toBeTruthy();
+    });
+});

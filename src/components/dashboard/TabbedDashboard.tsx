@@ -31,6 +31,7 @@ import { DASHBOARD_TABS, DETAIL_TAB_WIDGETS, panelElementId, tabElementId, type 
 import { pushTabEntryIfNeeded, readTabFromSearch, replaceTabInUrl } from '../tabs/tabHistory';
 import { useTextFieldFocus } from '../tabs/useTextFieldFocus';
 import { SectionSkeleton } from './SectionSkeleton';
+import { AIInsightsSkeleton } from '../AIInsightsSkeleton';
 import { HighlightsRow } from './HighlightsRow';
 import { PanelPlaceLine } from './PanelPlaceLine';
 import { isSleetCode, isSnowCode } from '../../utils/rules/winterRules';
@@ -183,7 +184,8 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
                 </div>
 
                 <div className="contents xl:flex xl:flex-col xl:gap-8 xl:[&>*:first-child]:flex-1">
-                    <Suspense fallback={<SectionSkeleton />}>
+                    {/* El mateix esquelet que la targeta mostra mentre la IA respon: no n'hi ha dos de diferents seguits. */}
+                    <Suspense fallback={<AIInsightsSkeleton lang={flags.lang} />}>
                         <LiveAIInsights lang={flags.lang} />
                     </Suspense>
 

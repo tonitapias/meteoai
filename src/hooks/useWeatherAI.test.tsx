@@ -14,7 +14,7 @@ vi.mock('../services/geminiService', () => ({
     evaluateRulesRisk: (...args: unknown[]) => evaluateRulesRisk(...args),
 }));
 
-import { useWeatherAI } from './useWeatherAI';
+import { useWeatherAI, AI_SKELETON_GRACE_MS, AI_WAIT_MAX_MS } from './useWeatherAI';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
 
 const WEATHER = {
@@ -247,8 +247,8 @@ describe('useWeatherAI — previsió desada (sense connexió o API caiguda)', ()
 });
 
 // Auditoria d'UX del 16/11/2026 (A3): l'anàlisi provisional no portava cap nivell i la insígnia posava "Avís precaució"
-// per defecte mentre la IA responia. Ara porta el de les regles, i la resposta de la IA el pot mantenir o pujar.
-describe("useWeatherAI — l'avís provisional surt de les regles", () => {
+// per defecte. El resum local porta el de les regles, i la resposta de la IA el pot mantenir o pujar.
+describe("useWeatherAI — l'avís del resum local surt de les regles", () => {
     const DETAIL = { level: 'AMBER', hazard: 'WIND', hour: '17:00', value: 62, threshold: 50, event: null };
     const LIGHTNING = { nearestKm: 12, bearingDeg: 45, observedAt: 1, intense: false, activeSlots: 1 };
 
@@ -261,11 +261,12 @@ describe("useWeatherAI — l'avís provisional surt de les regles", () => {
 
     const flush = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(600); }); };
 
-    it('mentre la IA no respon, es veu el nivell, el perill i el detall de les regles', async () => {
+    it('si la IA no respon a temps, es veu el nivell, el perill i el detall de les regles', async () => {
         evaluateRulesRisk.mockReturnValue({ risk_level: 'AMBER', hazard_type: 'WIND', risk_detail: DETAIL });
         getGeminiAnalysis.mockReset().mockReturnValue(new Promise(() => {}));
         const { result } = renderHook(() => useWeatherAI(WEATHER, null, 'ca', 'C', null, 3, null, LIGHTNING as never));
         await flush();
+        await act(async () => { await vi.advanceTimersByTimeAsync(AI_WAIT_MAX_MS); });
 
         expect(result.current.aiAnalysis).toMatchObject({ text: 'local', risk_level: 'AMBER', hazard_type: 'WIND', risk_detail: DETAIL });
         // Les mateixes dades, avís de pols i llamps que rep el tallafocs de la IA.
@@ -339,5 +340,116 @@ describe('useWeatherAI — un altre dia, una altra anàlisi', () => {
         await flush();
         expect(getGeminiAnalysis).toHaveBeenCalledTimes(2);
         expect((getGeminiAnalysis.mock.calls[1][0] as ExtendedWeatherData).current.time).toBe('2026-11-24T00:00');
+    });
+});
+
+// En obrir l'app es veia primer el resum local (fet amb les regles) i, uns segons després, el text de la IA el
+// substituïa: semblava que la previsió canviava sola. Ara, mentre la IA respon, la targeta mostra l'esquelet (anàlisi
+// null), i el resum local només surt si la IA no respon.
+describe("useWeatherAI — mentre la IA respon, l'esquelet (no el resum local)", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        generateAIPrediction.mockReset().mockReturnValue({ text: 'local', tips: [], alerts: [], confidence: 'x', confidenceLevel: 'high' });
+        evaluateRulesRisk.mockReset().mockReturnValue({ risk_level: 'GREEN', hazard_type: 'NONE' });
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+    /** Una resposta de la IA que arriba quan el test vol. */
+    const deferred = () => {
+        let resolve: (v: unknown) => void = () => {};
+        const promise = new Promise(r => { resolve = r; });
+        return { promise, resolve: (v: unknown) => act(async () => { resolve(v); }) };
+    };
+    /** Totes les anàlisis que el hook ha retornat, render a render. */
+    const track = (code: { current: number }) => {
+        const seen: (string | null)[] = [];
+        const hook = renderHook(() => {
+            const r = useWeatherAI(WEATHER, null, 'ca', 'C', null, code.current);
+            seen.push(r.aiAnalysis ? r.aiAnalysis.text : null);
+            return r;
+        });
+        return { ...hook, seen };
+    };
+
+    it('el resum local no es pinta mai abans del text de la IA', async () => {
+        const ai = deferred();
+        getGeminiAnalysis.mockReset().mockReturnValue(ai.promise);
+        const { result, seen } = track({ current: 3 });
+        await advance(600);
+        await advance(3000);                 // la IA encara pensa
+        expect(result.current.aiAnalysis).toBeNull();
+
+        await ai.resolve({ text: 'remota', tips: [], risk_level: 'GREEN', hazard_type: 'NONE', engine: 'gemini' });
+        expect(result.current.aiAnalysis).toMatchObject({ text: 'remota', engine: 'gemini' });
+        expect(seen).not.toContain('local');
+    });
+
+    it('si la IA falla, surt el resum local amb el nivell de les regles', async () => {
+        getGeminiAnalysis.mockReset().mockResolvedValue(null);
+        evaluateRulesRisk.mockReturnValue({ risk_level: 'AMBER', hazard_type: 'WIND' });
+        const { result } = track({ current: 3 });
+        await advance(600);
+        expect(result.current.aiAnalysis).toMatchObject({ text: 'local', risk_level: 'AMBER', hazard_type: 'WIND' });
+    });
+
+    it("l'escut d'emergència del worker (Gemini i Groq caiguts) no passa per davant del resum local", async () => {
+        getGeminiAnalysis.mockReset().mockResolvedValue({
+            text: 'Connexió perduda. Consulta la graella horària inferior.', tips: [{ category: 'HAZARD', text: 'Falla de telemetria IA.' }],
+            risk_level: 'AMBER', hazard_type: 'NONE', engine: 'emergency',
+        });
+        const { result } = track({ current: 3 });
+        await advance(600);
+        expect(result.current.aiAnalysis).toMatchObject({ text: 'local', risk_level: 'GREEN', hazard_type: 'NONE' });
+        expect(result.current.aiAnalysis?.engine).toBeUndefined();
+    });
+
+    it('si la IA triga massa, surt el resum local; si després arriba, la IA el substitueix', async () => {
+        const ai = deferred();
+        getGeminiAnalysis.mockReset().mockReturnValue(ai.promise);
+        const { result } = track({ current: 3 });
+        await advance(600);
+        await advance(AI_WAIT_MAX_MS - 1000);
+        expect(result.current.aiAnalysis).toBeNull();
+        await advance(1000);
+        expect(result.current.aiAnalysis?.text).toBe('local');
+
+        await ai.resolve({ text: 'remota', tips: [], engine: 'groq' });
+        expect(result.current.aiAnalysis).toMatchObject({ text: 'remota', engine: 'groq' });
+    });
+
+    it("una consulta nova que la cache contesta de seguida no fa parpellejar l'esquelet", async () => {
+        getGeminiAnalysis.mockReset()
+            .mockResolvedValueOnce({ text: 'primera', tips: [], engine: 'gemini' })
+            .mockResolvedValueOnce({ text: 'segona', tips: [], engine: 'gemini' });
+        const code = { current: 3 };
+        const { result, rerender, seen } = track(code);
+        await advance(600);
+        expect(result.current.aiAnalysis?.text).toBe('primera');
+
+        code.current = 45;
+        rerender();
+        await advance(600 + AI_SKELETON_GRACE_MS);
+        expect(result.current.aiAnalysis?.text).toBe('segona');
+        expect(seen.slice(seen.indexOf('primera'))).not.toContain(null);
+    });
+
+    it("una consulta nova que triga treu l'anàlisi anterior i posa l'esquelet", async () => {
+        const second = deferred();
+        getGeminiAnalysis.mockReset()
+            .mockResolvedValueOnce({ text: 'primera', tips: [], engine: 'gemini' })
+            .mockReturnValueOnce(second.promise);
+        const code = { current: 3 };
+        const { result, rerender } = track(code);
+        await advance(600);
+        expect(result.current.aiAnalysis?.text).toBe('primera');
+
+        code.current = 45;
+        rerender();
+        await advance(500 + AI_SKELETON_GRACE_MS);
+        expect(result.current.aiAnalysis).toBeNull();
+
+        await second.resolve({ text: 'segona', tips: [], engine: 'gemini' });
+        expect(result.current.aiAnalysis?.text).toBe('segona');
     });
 });

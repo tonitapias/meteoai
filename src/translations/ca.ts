@@ -111,6 +111,7 @@ export const ca = {
   updatedNow: "Actualitzat ara",
   feelsLike: "Sensació",
   aiAnalysis: "Anàlisi Meteo IA",
+  aiAnalysisLoading: "Preparant l'anàlisi de la IA…",
   aiConfidence: "Consens Models",
   aiConfidenceMod: "Divergència Models",
   aiConfidenceLow: "Incertesa Alta",
@@ -364,7 +365,7 @@ export const ca = {
     step3Text: "El radar, el satèl·lit i els llamps (detectats des de l'espai a Europa i l'Àfrica, i per xarxes de terra a Amèrica) mostren què passa ara mateix: si plou on el model no ho preveia, quan començarà o acabarà de ploure o si hi ha llamps a prop, l'app t'ho diu. A més, hi veus els avisos oficials dels Estats Units, Espanya, Catalunya, França, Portugal, Alemanya i Itàlia, sempre amb la font citada i traduïts si cal.",
     step4Title: "Resum amb IA",
     step4Badge: "Pròximes 6 hores",
-    step4Text: "Una IA (Google Gemini, amb Groq de reserva) llegeix les dades ja calculades de les pròximes 6 hores i te'n resumeix el que importa, amb un nivell d'avís i algun consell. Les xifres no se les inventa: surten dels models. Unes regles fixes revisen les mateixes hores i, si hi veuen més risc del que diu la IA, mana el seu nivell, amb el motiu i la xifra a sota. Mentre arriba la resposta, o si la IA no respon, veus un resum fet amb aquestes regles.",
+    step4Text: "Una IA (Google Gemini, amb Groq de reserva) llegeix les dades ja calculades de les pròximes 6 hores i te'n resumeix el que importa, amb un nivell d'avís i algun consell. Les xifres no se les inventa: surten dels models. Unes regles fixes revisen les mateixes hores i, si hi veuen més risc del que diu la IA, mana el seu nivell, amb el motiu i la xifra a sota. Si la IA no respon, hi veus un resum fet amb aquestes regles.",
     noteTitle: "Nota de transparència:",
     noteText: "La meteorologia treballa amb probabilitats. Aquesta comparativa t'ajuda a decidir amb més informació, però no substitueix el teu criteri: mira sempre com evoluciona el cel i l'entorn on ets.",
     close: "Entesos"
