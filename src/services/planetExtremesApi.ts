@@ -3,8 +3,7 @@
 // estacions de tot el món i els fenòmens extrems actius. Les agrega el worker (/planet-extremes) a
 // partir dels METAR de la NOAA, de GDACS i de NASA EONET (vegeu src/planetExtremes.ts al repositori
 // meteoai-proxy), que ja hi fa el control de qualitat. Aquí només es valida la forma de la resposta.
-import { fetchWithTimeout } from '../utils/networkUtils';
-import { GEMINI_PROXY_URL } from '../constants/aiConfig';
+import { fetchWorker } from './workerBase';
 
 export interface StationRecord {
     id: string;
@@ -94,7 +93,7 @@ export interface PlanetExtremes {
     cyclones: { updatedAt: string; cyclones: ActiveCyclone[] } | null;
 }
 
-const PLANET_EXTREMES_URL = `${GEMINI_PROXY_URL}/planet-extremes`;
+const PLANET_EXTREMES_PATH = '/planet-extremes';
 // El worker respon com a molt en ~4,5 s (si una font va lenta, serveix la còpia que té).
 const TIMEOUT_MS = 8000;
 // El worker refresca cada 30 min: no cal tornar-ho a demanar cada cop que es torna a la pestanya Cel.
@@ -218,7 +217,7 @@ export const fetchPlanetExtremes = (): Promise<PlanetExtremes> => {
     if (inFlight) return inFlight;
     inFlight = (async () => {
         try {
-            const response = await fetchWithTimeout(PLANET_EXTREMES_URL, TIMEOUT_MS);
+            const response = await fetchWorker(PLANET_EXTREMES_PATH, TIMEOUT_MS);
             if (!response.ok) throw new Error(`Planet extremes proxy error: ${response.status}`);
             const data = normalizePlanetExtremes(await response.json());
             if (isComplete(data)) cached = { at: Date.now(), data };

@@ -2,7 +2,7 @@
 import * as Sentry from "@sentry/react";
 import { fetchWithTimeout } from "../utils/networkUtils";
 import { SENTRY_TAGS } from "../constants/errorConstants";
-import { GEMINI_PROXY_URL } from "../constants/aiConfig";
+import { fetchWorker } from "./workerBase";
 import type { Language } from "../translations";
 
 // Fonts actives: NWS (EUA, sense clau, JSON directe), AEMET (Espanya, via
@@ -16,13 +16,13 @@ import type { Language } from "../translations";
 // Civile (Itàlia, via el proxy, sense clau: TopoJSON oficial de 156 zones
 // d'avís, publicat diàriament al GitHub del Dipartimento).
 const NWS_ALERTS_URL = "https://api.weather.gov/alerts/active";
-const AEMET_PROXY_URL = `${GEMINI_PROXY_URL}/aemet-alerts`;
-const METEOFRANCE_PROXY_URL = `${GEMINI_PROXY_URL}/meteofrance-alerts`;
-const METEOCAT_PROXY_URL = `${GEMINI_PROXY_URL}/meteocat-alerts`;
-const IPMA_PROXY_URL = `${GEMINI_PROXY_URL}/ipma-alerts`;
-const DWD_PROXY_URL = `${GEMINI_PROXY_URL}/dwd-alerts`;
-const ITALY_PROXY_URL = `${GEMINI_PROXY_URL}/italy-alerts`;
-const TRANSLATE_PROXY_URL = `${GEMINI_PROXY_URL}/translate-alert`;
+const AEMET_PROXY_PATH = "/aemet-alerts";
+const METEOFRANCE_PROXY_PATH = "/meteofrance-alerts";
+const METEOCAT_PROXY_PATH = "/meteocat-alerts";
+const IPMA_PROXY_PATH = "/ipma-alerts";
+const DWD_PROXY_PATH = "/dwd-alerts";
+const ITALY_PROXY_PATH = "/italy-alerts";
+const TRANSLATE_PROXY_PATH = "/translate-alert";
 const TIMEOUT_MS = 6000;
 const TRANSLATE_TIMEOUT_MS = 10000;
 
@@ -205,10 +205,10 @@ const parseProxyAlertResponse = (data: unknown): OfficialAlert[] => {
 export const getAemetAlerts = async (lat: number, lon: number, lang: Language): Promise<OfficialAlert[]> => {
     if (!isWithinSpainBoundingBox(lat, lon)) return [];
 
-    const url = `${AEMET_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&lang=${lang}`;
+    const url = `${AEMET_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&lang=${lang}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`AEMET Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -232,10 +232,10 @@ export const getAemetAlerts = async (lat: number, lon: number, lang: Language): 
 export const getMeteoFranceAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
     if (!isWithinFranceBoundingBox(lat, lon)) return [];
 
-    const url = `${METEOFRANCE_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    const url = `${METEOFRANCE_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`Météo-France Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -259,10 +259,10 @@ export const getMeteoFranceAlerts = async (lat: number, lon: number): Promise<Of
 export const getMeteocatAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
     if (!isWithinCataloniaBoundingBox(lat, lon)) return [];
 
-    const url = `${METEOCAT_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    const url = `${METEOCAT_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`Meteocat Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -286,10 +286,10 @@ export const getMeteocatAlerts = async (lat: number, lon: number): Promise<Offic
 export const getIpmaAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
     if (!isWithinPortugalBoundingBox(lat, lon)) return [];
 
-    const url = `${IPMA_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    const url = `${IPMA_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`IPMA Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -313,10 +313,10 @@ export const getIpmaAlerts = async (lat: number, lon: number): Promise<OfficialA
 export const getDwdAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
     if (!isWithinGermanyBoundingBox(lat, lon)) return [];
 
-    const url = `${DWD_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    const url = `${DWD_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`DWD Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -340,10 +340,10 @@ export const getDwdAlerts = async (lat: number, lon: number): Promise<OfficialAl
 export const getItalyAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
     if (!isWithinItalyBoundingBox(lat, lon)) return [];
 
-    const url = `${ITALY_PROXY_URL}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
+    const url = `${ITALY_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
     try {
-        const response = await fetchWithTimeout(url, TIMEOUT_MS);
+        const response = await fetchWorker(url, TIMEOUT_MS);
         if (!response.ok) throw new Error(`Italy Proxy Error: ${response.status}`);
 
         const data: unknown = await response.json();
@@ -368,7 +368,7 @@ export const getItalyAlerts = async (lat: number, lon: number): Promise<Official
 // original sense traduir (mai trenca el banner per un error de traducció).
 const translateAlert = async (alert: OfficialAlert, targetLang: Language): Promise<OfficialAlert> => {
     try {
-        const response = await fetchWithTimeout(TRANSLATE_PROXY_URL, TRANSLATE_TIMEOUT_MS, {
+        const response = await fetchWorker(TRANSLATE_PROXY_PATH, TRANSLATE_TIMEOUT_MS, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
