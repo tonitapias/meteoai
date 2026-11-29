@@ -10,7 +10,6 @@ import {
   Z_LAYERS,
   HD_BOUNDS,
   HD_VARIANTS,
-  SAT_PROXY_HOST,
   LIGHTNING_BOUNDS,
   LIGHTNING_ROUTE,
   AMERICAS_LIGHTNING_BOUNDS,
@@ -30,6 +29,7 @@ import {
 } from '../../utils/radarPhysics';
 import type { AirmassTimelineState, GibsTimelineState, HdTimelineState, LightningTimelineState } from './useHdTimeline';
 import { RADAR_TILE_OPTIONS, sampleZoomForHost } from '../../utils/radarSampling';
+import { satProxyBase } from '../../services/satProxyBase';
 
 interface UseRadarAnimationProps {
   mapRef: MutableRefObject<Map | null>;
@@ -519,7 +519,7 @@ export function useRadarAnimation({
           try {
             map.addSource(satSourceId, {
               type: 'raster',
-              tiles: [`${SAT_PROXY_HOST}/sat/{z}/{x}/{y}.png?host=${rvHostEnc}&path=${rvPathEnc}`],
+              tiles: [`${satProxyBase()}/sat/{z}/{x}/{y}.png?host=${rvHostEnc}&path=${rvPathEnc}`],
               tileSize: 512,
               maxzoom: 6
             });
@@ -574,7 +574,7 @@ export function useRadarAnimation({
       try {
         map.addSource(sourceId, {
           type: 'raster',
-          tiles: [`${SAT_PROXY_HOST}/${hdRoute(target.variant, agency)}/${target.slot}/{z}/{x}/{y}.png`],
+          tiles: [`${satProxyBase()}/${hdRoute(target.variant, agency)}/${target.slot}/{z}/{x}/{y}.png`],
           tileSize: cfg.tileSize ?? 512,
           bounds: cfg.bounds ?? (agency === 'airmass' ? undefined : HD_BOUNDS[agency]),
           minzoom: cfg.minzoom ?? 2,
@@ -633,7 +633,7 @@ export function useRadarAnimation({
         try {
           map.addSource(sourceId, {
             type: 'raster',
-            tiles: [`${SAT_PROXY_HOST}/${track.route}/${lightningSlotOfKey(key)}/{z}/{x}/{y}.png`],
+            tiles: [`${satProxyBase()}/${track.route}/${lightningSlotOfKey(key)}/{z}/{x}/{y}.png`],
             tileSize: 512,
             bounds: track.bounds,
             minzoom: 2,

@@ -22,9 +22,9 @@ import {
     AMERICAS_LIGHTNING_STEP_SEC,
     LIGHTNING_BOUNDS,
     LIGHTNING_STEP_SEC,
-    LightningLatestSchema,
-    SAT_PROXY_HOST
+    LightningLatestSchema
 } from '../utils/radarPhysics';
+import { fetchSatProxy } from './satProxyBase';
 
 /** Radi mostrejat al voltant de l'usuari. Tot el que s'hi detecti arriba a la IA. */
 export const LIGHTNING_SAMPLE_RADIUS_KM = 50;
@@ -51,8 +51,10 @@ const SAMPLE_PX = LIGHTNING_SAMPLE_RADIUS_KM * 2;
  */
 const INTENSE_GREEN_MAX = 100;
 
-const LATEST_URL = `${SAT_PROXY_HOST}/lightning/latest`;
-const AMERICAS_LATEST_URL = `${SAT_PROXY_HOST}/lightning/americas/latest`;
+// Rutes del worker de satèl·lit, a l'adreça que respongui (vegeu satProxyBase.ts: els partits de LaLiga en bloquegen
+// la principal). Les franges es llegeixen directament d'EUMETSAT i nowCOAST.
+const LATEST_PATH = '/lightning/latest';
+const AMERICAS_LATEST_PATH = '/lightning/americas/latest';
 const NOWCOAST_LIGHTNING_WMS = 'https://nowcoast.noaa.gov/geoserver/lightning_detection/ldn_lightning_strike_density/ows';
 /** Finestres de 15 min mirades enrere des de la més nova publicada (30 min). */
 const NOWCOAST_LOOKBACK_WINDOWS = 2;
@@ -315,7 +317,7 @@ async function analyseSlot(lat: number, lon: number, slot: number, source: Light
  */
 async function loadLatestSlot(source: LightningSource): Promise<number | null | undefined> {
     try {
-        const response = await fetchWithTimeout(source === 'nowcoast' ? AMERICAS_LATEST_URL : LATEST_URL, LATEST_TIMEOUT_MS);
+        const response = await fetchSatProxy(source === 'nowcoast' ? AMERICAS_LATEST_PATH : LATEST_PATH, LATEST_TIMEOUT_MS);
         if (!response.ok) return undefined;
         const parsed = LightningLatestSchema.safeParse(await response.json());
         if (!parsed.success) return undefined;

@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { fetchWithTimeout } from '../utils/networkUtils';
 import { latestImageTime } from '../utils/welcome/skyElevator';
-import { SAT_PROXY_HOST } from '../utils/radarPhysics';
+import { fetchSatProxy, satProxyBase } from '../services/satProxyBase';
 import { eyeInfo, type OrbitEye } from '../utils/orbitalView';
 import {
   CIRA_DISC_PX, DISC_PX, GIBS_PRODUCTS, MAX_MISSING_SHARE, METEOSAT_CAPS_URL, TILE_PX,
@@ -91,9 +91,11 @@ type DiscResult = { src: string } | 'slow' | 'holes';
 async function gibsDisc(eye: GibsEye, attempt: DiscAttempt, timeoutMs: number): Promise<DiscResult> {
   const { subLon } = eyeInfo(eye);
   const mosaic = discMosaic(subLon);
+  // L'adreça que ha respost a la llista de franges (fetchSatProxy, just abans).
+  const base = satProxyBase();
   let slow = false;
   const images = await Promise.all(mosaic.tiles.map((tile) =>
-    loadImage(discTileUrl(SAT_PROXY_HOST, eye, attempt, tile), true, timeoutMs).catch((error: unknown) => {
+    loadImage(discTileUrl(base, eye, attempt, tile), true, timeoutMs).catch((error: unknown) => {
       if (error instanceof ImageTimeout) slow = true;
       return null;
     })));
@@ -138,7 +140,7 @@ async function discToJpeg(disc: Uint32Array): Promise<string> {
 async function loadCira(deadline: number): Promise<ReadyImage | null> {
   let slots: number[] | null = null;
   try {
-    const response = await fetchWithTimeout(`${SAT_PROXY_HOST}/hd/himawari/disc/latest`, Math.min(GIBS_META_TIMEOUT_MS, deadline - Date.now()));
+    const response = await fetchSatProxy('/hd/himawari/disc/latest', Math.min(GIBS_META_TIMEOUT_MS, deadline - Date.now()));
     if (response.ok) slots = parseCiraSlots(await response.json());
   } catch { /* sense la llista: l'infraroig */ }
 
@@ -146,7 +148,7 @@ async function loadCira(deadline: number): Promise<ReadyImage | null> {
     const left = deadline - Date.now();
     if (left < GIBS_MIN_ATTEMPT_MS) break;
     try {
-      const img = await loadImage(ciraDiscUrl(SAT_PROXY_HOST, slot), true, left);
+      const img = await loadImage(ciraDiscUrl(satProxyBase(), slot), true, left);
       const source = document.createElement('canvas');
       source.width = CIRA_DISC_PX;
       source.height = CIRA_DISC_PX;
@@ -174,7 +176,7 @@ async function loadHimawari(): Promise<ReadyImage> {
 async function loadGibs(eye: GibsEye, deadline: number = Date.now() + GIBS_TOTAL_BUDGET_MS): Promise<ReadyImage> {
   let slots = null;
   try {
-    const response = await fetchWithTimeout(`${SAT_PROXY_HOST}/hd/${eye}/latest`, Math.min(GIBS_META_TIMEOUT_MS, deadline - Date.now()));
+    const response = await fetchSatProxy(`/hd/${eye}/latest`, Math.min(GIBS_META_TIMEOUT_MS, deadline - Date.now()));
     if (response.ok) slots = parseGibsSlots(await response.json());
   } catch { /* sense la llista: hores calculades */ }
 

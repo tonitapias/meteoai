@@ -14,6 +14,8 @@ import {
     clearLightningCache,
     type SlotAnalysis
 } from './lightningService';
+import { isWorkerReachable } from './workerReachability';
+import { resetSatProxyBase, SAT_PROXY_FALLBACK_URL, SAT_PROXY_PRIMARY_URL } from './satProxyBase';
 
 // Quadre de 100 × 100 px a 1 km/px centrat a l'usuari (fila 0 = nord), com el que demana el servei.
 const W = 100;
@@ -267,6 +269,25 @@ describe('getLightningNearby', () => {
         vi.advanceTimersByTime(60_000);
         await getLightningNearby(41.4, 2.17);
         expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('durant un bloqueig de LaLiga (sat.meteotoniai.com no respon), /lightning/latest va per workers.dev', async () => {
+        resetSatProxyBase();
+        vi.mocked(isWorkerReachable).mockImplementation(async (base: string) => base === SAT_PROXY_FALLBACK_URL);
+        try {
+            const fetchMock = vi.fn(async (url: string) => {
+                if (String(url).startsWith(SAT_PROXY_PRIMARY_URL)) throw new TypeError('Failed to fetch');
+                return String(url).includes('/lightning/latest') ? latestResponse({ latest: LATEST, cadence: 300, source: 'caps' }) : notYet();
+            });
+            vi.stubGlobal('fetch', fetchMock);
+            expect(await getLightningNearby(41.4, 2.17)).toBeNull();
+            const urls = fetchMock.mock.calls.map(([u]) => String(u));
+            expect(urls[0]).toBe(`${SAT_PROXY_FALLBACK_URL}/lightning/latest`);
+            expect(urls.filter((u) => u.includes('li_afa'))).toHaveLength(6);
+        } finally {
+            vi.mocked(isWorkerReachable).mockImplementation(async () => true);
+            resetSatProxyBase();
+        }
     });
 
     it('cap franja llegible (EUMETSAT 502): undefined, no "cap llamp"', async () => {
