@@ -37,6 +37,16 @@ export interface AIAnalysisState extends Omit<AIPredictionResult, 'tips'> {
     engine?: 'gemini' | 'groq' | 'emergency' | 'unknown';
 }
 
+// Mentre la IA respon, la targeta mostra l'esquelet (anàlisi null), no el resum local: abans es pintava el resum fet amb
+// les regles i, uns segons després, el text de la IA el substituïa, i semblava que la previsió canviava sola. El resum
+// local queda per quan la IA no respon.
+// Marge abans de treure l'anàlisi d'una consulta anterior: una resposta de la cache arriba en mil·lisegons i, sense
+// aquest marge, l'esquelet hi faria un parpelleig.
+export const AI_SKELETON_GRACE_MS = 300;
+// Temps màxim amb l'esquelet. El worker sempre contesta (IA o escut d'emergència) en uns 12 s com a molt, però si la
+// xarxa es penja la crida pot esperar fins als 30 s: als 10 s surt el resum local i, si després arriba la IA, el substitueix.
+export const AI_WAIT_MAX_MS = 10000;
+
 interface AQIData {
     current?: {
         european_aqi?: number | null;
@@ -113,49 +123,67 @@ export function useWeatherAI(
     if (startedKey.current === currentKey) return;
 
     const fetchAI = async () => {
+      // Només la consulta vigent i que ha arrencat toca la pantalla: la resposta (o l'espera) d'una consulta anterior
+      // no s'hi barreja.
+      const isCurrent = () => startedKey.current === currentKey && wantedKey.current === currentKey;
+      // Com a transició: arriba sola uns segons després de la previsió, sovint mentre l'usuari ja toca la pantalla, i així
+      // React l'interromp en lloc de fer-lo esperar (INP).
+      const show = (next: AIAnalysisState | null) => {
+        if (isCurrent()) startTransition(() => setAiAnalysis(next));
+      };
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      let localAnalysis: AIAnalysisState | null = null;
       try {
-        // Càlcul de previsió local determinística d'emergència (Fallback immediat)
+        // Previsió local determinística: el resum de suport si la IA no respon.
         const local = generateAIPrediction(
           current, weatherData.daily, weatherData.hourly,
           aqiVal, lang, effectiveCode, reliability, unit, dustKind,
           !!lightning && lightning.nearestKm <= LIGHTNING_NEAR_KM,
           effectiveCloudCover
         );
-        // El nivell de risc provisional és el de les regles (el tallafocs de les mateixes 6 hores), no un AMBER per
-        // defecte: abans sortia "Avís precaució" sense cap motiu mentre la IA responia, quan no responia i amb la
-        // previsió desada. La resposta de la IA només el pot mantenir o pujar (vegeu evaluateRulesRisk).
-        // Com a transició (també la resposta de sota): arriba sola uns segons després de la previsió, sovint mentre
-        // l'usuari ja toca la pantalla, i així React l'interromp en lloc de fer-lo esperar (INP).
-        const localAnalysis = { ...local, ...evaluateRulesRisk(weatherData, dustKind, lightning) };
-        startTransition(() => setAiAnalysis(localAnalysis));
-        if (isOfflineSnapshot) return;
+        // El nivell de risc del resum local és el de les regles (el tallafocs de les mateixes 6 hores), no un AMBER per
+        // defecte: abans sortia "Avís precaució" sense cap motiu quan la IA no responia i amb la previsió desada. La
+        // resposta de la IA només el pot mantenir o pujar (vegeu evaluateRulesRisk).
+        const fallback: AIAnalysisState = { ...local, ...evaluateRulesRisk(weatherData, dustKind, lightning) };
+        localAnalysis = fallback;
+        if (isOfflineSnapshot) {
+          show(fallback);
+          return;
+        }
+
+        // Mentre la IA respon, l'esquelet (vegeu AI_SKELETON_GRACE_MS i AI_WAIT_MAX_MS).
+        timers.push(setTimeout(() => show(null), AI_SKELETON_GRACE_MS));
+        timers.push(setTimeout(() => show(fallback), AI_WAIT_MAX_MS));
 
         // Crida externa a la telemetria avançada (Gemini / Groq Worker)
         const gemini = await getGeminiAnalysis(weatherData, lang, effectiveCode, aqiData as AiAirQualityInput | null, effectiveCloudCover, lightning, reliability);
-        
-        // Només si aquesta consulta encara és la vigent i la que hi ha a la pantalla: la resposta d'una consulta
-        // anterior no s'enganxa al text local d'una altra.
-        if (gemini && gemini.text && startedKey.current === currentKey && wantedKey.current === currentKey) {
-          startTransition(() => setAiAnalysis((prev) => {
-              if (!prev) return null;
-              return {
-                ...prev,
-                text: gemini.text,
-                // Risc Zero: Assegurem que 'tips' sigui realment un Array abans de sobreescriure
-                tips: Array.isArray(gemini.tips) ? gemini.tips : prev.tips,
-                // Propagació de la telemetria tàctica (Semàfor de risc i alertes severes)
-                risk_level: gemini.risk_level || prev.risk_level,
-                hazard_type: gemini.hazard_type || prev.hazard_type,
-                tactical_reasoning: gemini.tactical_reasoning || prev.tactical_reasoning,
-                // Sense recurs a 'prev': un detall d'una altra anàlisi no explica aquesta.
-                risk_detail: gemini.risk_detail,
-                source: 'MeteoToni AI Network',
-                engine: gemini.engine
-              };
-          }));
+        timers.forEach(clearTimeout);
+
+        // L'escut d'emergència del worker (Gemini i Groq caiguts) no és cap anàlisi ("Connexió perduda" i un AMBER fix):
+        // per a això hi ha el resum local, fet amb les dades de la pantalla.
+        if (!gemini || !gemini.text || gemini.engine === 'emergency') {
+          show(fallback);
+          return;
         }
+        show({
+          ...fallback,
+          text: gemini.text,
+          // Risc Zero: Assegurem que 'tips' sigui realment un Array abans de sobreescriure
+          tips: Array.isArray(gemini.tips) ? gemini.tips : fallback.tips,
+          // Propagació de la telemetria tàctica (Semàfor de risc i alertes severes)
+          risk_level: gemini.risk_level || fallback.risk_level,
+          hazard_type: gemini.hazard_type || fallback.hazard_type,
+          tactical_reasoning: gemini.tactical_reasoning || fallback.tactical_reasoning,
+          // Sense recurs al resum local: el seu detall no explica la resposta de la IA.
+          risk_detail: gemini.risk_detail,
+          source: 'MeteoToni AI Network',
+          engine: gemini.engine
+        });
       } catch (e) {
+        timers.forEach(clearTimeout);
         console.error("🚨 Error useWeatherAI:", e);
+        // Si l'error ve després de fer el resum local, l'esquelet no es pot quedar per sempre.
+        if (localAnalysis) show(localAnalysis);
       }
     };
 

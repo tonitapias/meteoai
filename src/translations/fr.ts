@@ -113,6 +113,7 @@ export const fr = {
   updatedNow: "Mis à jour",
   feelsLike: "Ressenti",
   aiAnalysis: "Analyse Météo IA",
+  aiAnalysisLoading: "Préparation de l'analyse IA…",
   aiConfidence: "Consensus Modèles",
   aiConfidenceMod: "Divergence Modèles",
   aiConfidenceLow: "Incertitude Élevée",
@@ -359,7 +360,7 @@ export const fr = {
     step3Text: "Le radar, le satellite et les éclairs (détectés depuis l'espace en Europe et en Afrique, et par des réseaux au sol en Amérique) montrent ce qui se passe en ce moment : s'il pleut là où le modèle ne l'avait pas prévu, quand la pluie va commencer ou s'arrêter, ou s'il y a des éclairs à proximité, l'app vous le signale. Vous voyez aussi les avertissements officiels des États-Unis, de l'Espagne, de la Catalogne, de la France, du Portugal, de l'Allemagne et de l'Italie, toujours avec la source citée et traduits si besoin.",
     step4Title: "Résumé par IA",
     step4Badge: "6 prochaines heures",
-    step4Text: "Une IA (Google Gemini, avec Groq en secours) lit les données déjà calculées des 6 prochaines heures et vous en résume l'essentiel, avec un niveau d'alerte et un ou deux conseils. Elle n'invente pas les chiffres : ils viennent des modèles. Des règles fixes vérifient les mêmes heures et, si elles voient plus de risque que l'IA, c'est leur niveau qui s'applique, avec le motif et le chiffre en dessous. En attendant la réponse, ou si l'IA ne répond pas, vous voyez un résumé établi par ces règles.",
+    step4Text: "Une IA (Google Gemini, avec Groq en secours) lit les données déjà calculées des 6 prochaines heures et vous en résume l'essentiel, avec un niveau d'alerte et un ou deux conseils. Elle n'invente pas les chiffres : ils viennent des modèles. Des règles fixes vérifient les mêmes heures et, si elles voient plus de risque que l'IA, c'est leur niveau qui s'applique, avec le motif et le chiffre en dessous. Si l'IA ne répond pas, vous voyez à la place un résumé établi par ces règles.",
     noteTitle: "Note de transparence :",
     noteText: "La météorologie travaille avec des probabilités. Cette comparaison vous aide à décider en étant mieux informé, mais elle ne remplace pas votre jugement : observez toujours l'évolution du ciel et de votre environnement.",
     close: "Compris"
