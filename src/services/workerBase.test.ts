@@ -4,8 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { isWorkerReachable } from './workerReachability';
 import {
-    fetchWorker, getWorkerBase, resetWorkerBase,
-    WORKER_FALLBACK_URL, WORKER_PRIMARY_URL, WORKER_CHOICE_TTL_MS, WORKER_PROBE_TIMEOUT_MS,
+    createWorkerAddress, fetchWorker, getWorkerBase, resetWorkerBase,
+    WORKER_FALLBACK_URL, WORKER_PRIMARY_URL, WORKER_CHOICE_TTL_MS, WORKER_PROBE_TIMEOUT_MS, WORKER_RECHECK_MIN_MS,
 } from './workerBase';
 
 // src/test/setup.ts la substitueix (sempre true); aquí es controla prova a prova.
@@ -136,6 +136,110 @@ describe('workerBase — fetchWorker', () => {
         vi.stubGlobal('fetch', fetchMock);
         await expect(fetchWorker('', 30000, { method: 'POST' })).rejects.toBeInstanceOf(TypeError);
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('createWorkerAddress — currentBase, onChange i recheck (el worker de satèl·lit)', () => {
+    const PRIMARY = 'https://sat.example.com';
+    const FALLBACK = 'https://sat-proxy.example.workers.dev';
+    beforeEach(() => { probe.mockReset(); });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it("currentBase: la principal fins que una sonda tria la reserva, i la tria es manté encara que s'oblidi", async () => {
+        const address = createWorkerAddress(PRIMARY, FALLBACK, true);
+        expect(address.currentBase()).toBe(PRIMARY);
+        reachable({ [FALLBACK]: true });
+        expect(await address.getBase()).toBe(FALLBACK);
+        expect(address.currentBase()).toBe(FALLBACK);
+
+        // Un temps esgotat per la reserva oblida la tria, però les fonts del mapa continuen on eren fins a la sonda següent.
+        vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('aborted', 'AbortError'); }));
+        await expect(address.fetch('/lightning/latest', 3000)).rejects.toBeInstanceOf(DOMException);
+        expect(address.currentBase()).toBe(FALLBACK);
+    });
+
+    it("onChange avisa quan canvia d'adreça (de, a), no quan la sonda confirma la mateixa", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-11-29T14:00:00Z'));
+        const address = createWorkerAddress(PRIMARY, FALLBACK, true);
+        const changes: string[][] = [];
+        const off = address.onChange((from, to) => changes.push([from, to]));
+
+        reachable({ [PRIMARY]: true, [FALLBACK]: true });
+        await address.getBase();
+        expect(changes).toEqual([]);
+
+        reachable({ [FALLBACK]: true });
+        vi.setSystemTime(new Date(Date.now() + WORKER_CHOICE_TTL_MS + 1000));
+        await address.getBase();
+        expect(changes).toEqual([[PRIMARY, FALLBACK]]);
+
+        // S'acaba el partit: torna a la principal.
+        reachable({ [PRIMARY]: true, [FALLBACK]: true });
+        vi.setSystemTime(new Date(Date.now() + WORKER_CHOICE_TTL_MS + 1000));
+        await address.getBase();
+        expect(changes).toEqual([[PRIMARY, FALLBACK], [FALLBACK, PRIMARY]]);
+
+        off();
+        reachable({ [FALLBACK]: true });
+        vi.setSystemTime(new Date(Date.now() + WORKER_CHOICE_TTL_MS + 1000));
+        await address.getBase();
+        expect(changes).toHaveLength(2);
+    });
+
+    it("recheck (una tessel·la que no arriba): torna a triar, però com a molt un cop cada 30 s i mai dues sondes alhora", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-11-29T14:00:00Z'));
+        const address = createWorkerAddress(PRIMARY, FALLBACK, true);
+        reachable({ [PRIMARY]: true, [FALLBACK]: true });
+        await address.getBase();
+        expect(probe).toHaveBeenCalledTimes(1);
+
+        // Comença el bloqueig: les tessel·les fallen a dotzenes alhora.
+        reachable({ [FALLBACK]: true });
+        address.recheck();
+        address.recheck();
+        expect(probe).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(new Date(Date.now() + WORKER_RECHECK_MIN_MS + 1000));
+        const changed = new Promise<string>((resolve) => { address.onChange((_from, to) => resolve(to)); });
+        address.recheck();
+        address.recheck();
+        expect(await changed).toBe(FALLBACK);
+        expect(probe.mock.calls.map((c) => c[0])).toEqual([PRIMARY, PRIMARY, FALLBACK]);
+        expect(await address.getBase()).toBe(FALLBACK);
+    });
+
+    it("després d'una crida fallida (tria oblidada), recheck torna a provar de seguida", async () => {
+        const address = createWorkerAddress(PRIMARY, FALLBACK, true);
+        reachable({ [PRIMARY]: true, [FALLBACK]: true });
+        vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('aborted', 'AbortError'); }));
+        await expect(address.fetch('/hd/meteosat/latest', 3000)).rejects.toBeInstanceOf(DOMException);
+        expect(probe).toHaveBeenCalledTimes(1);
+
+        reachable({ [FALLBACK]: true });
+        address.recheck();
+        expect(await address.getBase()).toBe(FALLBACK);
+        expect(probe).toHaveBeenCalledTimes(3);
+    });
+
+    it('sense reserva (un worker de prova en local), ni sonda ni canvis', async () => {
+        const address = createWorkerAddress('http://localhost:8787', FALLBACK, false);
+        address.recheck();
+        expect(await address.getBase()).toBe('http://localhost:8787');
+        expect(address.currentBase()).toBe('http://localhost:8787');
+        expect(probe).not.toHaveBeenCalled();
+    });
+
+    it("cada worker fa la seva tria: un bloqueig de l'un no canvia l'adreça de l'altre", async () => {
+        resetWorkerBase();
+        reachable({ [WORKER_PRIMARY_URL]: true, [FALLBACK]: true });
+        const sat = createWorkerAddress(PRIMARY, FALLBACK, true);
+        expect(await sat.getBase()).toBe(FALLBACK);
+        expect(await getWorkerBase()).toBe(WORKER_PRIMARY_URL);
     });
 });
 

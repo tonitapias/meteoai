@@ -105,8 +105,11 @@ export type GibsAgency = Exclude<HdAgency, 'meteosat'>;
 
 // Worker meteo-sat-proxy, amb domini propi des del 2026-11-02 (abans
 // meteo-sat-proxy.tonitapias.workers.dev, que continua actiu per a les apps
-// instal·lades que no s'han actualitzat). VITE_SAT_PROXY_HOST: només per provar
-// en local un worker de `wrangler dev` (p. ex. a .env.development.local, que no es puja).
+// instal·lades que no s'han actualitzat i com a adreça de reserva durant els
+// bloquejos de LaLiga). És l'adreça principal: les crides i les tessel·les fan
+// servir la que respongui (services/satProxyBase.ts). VITE_SAT_PROXY_HOST: només
+// per provar en local un worker de `wrangler dev` (p. ex. a
+// .env.development.local, que no es puja); llavors no hi ha reserva.
 export const SAT_PROXY_HOST: string = import.meta.env.VITE_SAT_PROXY_HOST || 'https://sat.meteotoniai.com';
 
 // Límits MSG [oest, sud, est, nord]. Mapbox demana tessel·les SENCERES que

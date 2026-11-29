@@ -8,7 +8,6 @@ import {
   getNightOpacityExp,
   getBlackMarbleOpacityExp,
   MAPBOX_DEM_URL,
-  SAT_PROXY_HOST,
   getNasaFiresWmsUrl,
   getNasaFiresOpacityExp,
   NASA_REAL_FULL_OPACITY_ZOOM,
@@ -26,6 +25,8 @@ import {
 } from '../../utils/mapLabels';
 import type { Language } from '../../translations';
 import { mapboxUiStrings } from '../../utils/mapboxLocale';
+import { getSatProxyBase, onSatProxyBaseChange, recheckSatProxy, satProxyBase } from '../../services/satProxyBase';
+import { retargetTileSources, tileSourceUsesBase } from '../../utils/tileSourceRetarget';
 
 // --- CIRURGIA: FORAT NEGRE PER A CANCEL·LACIÓ DE XARXA ---
 const TRANSPARENT_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -190,6 +191,14 @@ export function useMapLifecycle({
       const sourceId = errorEvent.sourceId;
       const isVolatileSource = !!sourceId && (sourceId.includes('nasa') || sourceId.includes('sat-') || sourceId.includes('rad-') || sourceId.includes('hd-') || sourceId.includes('ltg-'));
 
+      // Una tessel·la del worker de satèl·lit que no arriba (sense estat HTTP: connexió tallada o refusada, no una
+      // imatge malmesa): potser un bloqueig ha començat amb el radar obert. recheckSatProxy() en fa com a molt una
+      // sonda cada 30 s, i si la reserva respon, les fonts s'hi passen (onSatProxyBaseChange, a sota).
+      if (status === undefined && sourceId && !message.startsWith('could not load image')
+        && tileSourceUsesBase(map, sourceId, satProxyBase())) {
+        recheckSatProxy();
+      }
+
       if (is404 || isVolatileSource) return; // Esperat: tessel·la fora de rang o font volàtil sense dades actuals
 
       console.error('[Mapbox GL] Error no controlat:', {
@@ -197,6 +206,14 @@ export function useMapLifecycle({
         message: mapError?.message,
         sourceId
       });
+    });
+
+    // Worker de satèl·lit (vegeu services/satProxyBase.ts): la tria d'adreça comença ara, abans que les capes la
+    // necessitin (sovint ja és feta: els llamps del tauler), i les fonts es creen amb satProxyBase(). Si la tria
+    // canvia (un bloqueig de LaLiga, o se n'acaba un), les fonts ja creades es reapunten d'un sol cop.
+    void getSatProxyBase();
+    const offSatProxyBase = onSatProxyBaseChange((from, to) => {
+      retargetTileSources(map, from, to);
     });
 
     const handleTouchOrClick = () => setShowLayerMenu(false);
@@ -356,6 +373,7 @@ export function useMapLifecycle({
 
     return () => {
       styleReadyRef.current = false;
+      offSatProxyBase();
       if (atmosphereThrottle.timer) clearTimeout(atmosphereThrottle.timer);
       if (mapRef.current) {
         mapRef.current.off('move', throttledSyncAtmosphere);
@@ -395,7 +413,7 @@ export function useMapLifecycle({
         map.addSource('source-nasa-real', {
           type: 'raster',
           tiles: [
-            `${SAT_PROXY_HOST}/nasa-truecolor/{z}/{x}/{y}.jpg?v=2`
+            `${satProxyBase()}/nasa-truecolor/{z}/{x}/{y}.jpg?v=2`
           ],
           tileSize: 256,
           maxzoom: 8,

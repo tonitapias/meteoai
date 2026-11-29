@@ -2,9 +2,12 @@
 // RadarMap sencer (hooks reals) amb un mapbox-gl fals: comprova el cicle de
 // vida de les capes sense WebGL — pèrdua de context, cost per tick de
 // l'animació i vol de càmera en activar un satèl·lit HD.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 import RadarMap from './RadarMap';
+import { isWorkerReachable } from '../services/workerReachability';
+import { resetSatProxyBase, SAT_PROXY_FALLBACK_URL, SAT_PROXY_PRIMARY_URL } from '../services/satProxyBase';
+import { WORKER_RECHECK_MIN_MS } from '../services/workerBase';
 
 interface FakeLayer { id: string; paint: Record<string, unknown>; layout: Record<string, unknown> }
 interface FakeMapInstance {
@@ -50,9 +53,14 @@ vi.mock('mapbox-gl', () => {
     remove() {}
     addSource(id: string, spec: unknown) {
       if (this.sources.has(id)) throw new Error(`There is already a source with ID "${id}".`);
+      // Com RasterTileSource#setTiles; no enumerable, perquè les proves comparen l'especificació.
+      if (spec && typeof spec === 'object' && 'tiles' in spec) {
+        Object.defineProperty(spec, 'setTiles', { value(this: { tiles: string[] }, tiles: string[]) { this.tiles = tiles; return this; } });
+      }
       this.sources.set(id, spec);
     }
     getSource(id: string) { return this.sources.get(id); }
+    getStyle() { return { sources: Object.fromEntries(this.sources) }; }
     isSourceLoaded(id: string) { return this.sources.has(id) && ![...this.loading].some((s) => id.endsWith(s)); }
     removeSource(id: string) { this.sources.delete(id); }
     addLayer(layer: { id: string; paint?: Record<string, unknown>; layout?: Record<string, unknown> }, beforeId?: string) {
@@ -938,5 +946,103 @@ describe('RadarMap — Aire fred en alçada (Airmass)', () => {
     await act(async () => { await sleep(30); });
     expect(screen.getByRole('radio', { name: "Masses d'aire" }).getAttribute('aria-checked')).toBe('true');
     expect(airmassTargets(map)).toEqual([`hd-airmass-layer-airmassMsg-${AIRMASS_MSG_LATEST}`]);
+  });
+});
+
+// Durant els partits de LaLiga, els operadors bloquegen sat.meteotoniai.com (IP compartides de Cloudflare): les
+// línies temporals i les tessel·les del worker de satèl·lit passen per workers.dev (services/satProxyBase.ts).
+describe('RadarMap — bloqueig de sat.meteotoniai.com', () => {
+  const probe = vi.mocked(isWorkerReachable);
+  const onlyFallback = () => probe.mockImplementation(async (base: string) => base === SAT_PROXY_FALLBACK_URL);
+  let blocked: boolean;
+  let calls: string[];
+  beforeEach(() => {
+    resetSatProxyBase();
+    blocked = false;
+    calls = [];
+    // El worker fals de dalt, amb la principal tallada quan `blocked`.
+    const worker = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(String(url));
+      if (blocked && String(url).startsWith(`${SAT_PROXY_PRIMARY_URL}/`)) throw new TypeError('Failed to fetch');
+      return worker(url, init);
+    }));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    probe.mockImplementation(async () => true);
+    resetSatProxyBase();
+  });
+
+  /** Les URL de totes les fonts del worker de satèl·lit (qualsevol de les dues adreces). */
+  const satProxyTiles = (m: FakeMapInstance) => [...m.sources.values()]
+    .flatMap((s) => (s as { tiles?: string[] }).tiles ?? [])
+    .filter((t) => t.startsWith(`${SAT_PROXY_PRIMARY_URL}/`) || t.startsWith(`${SAT_PROXY_FALLBACK_URL}/`));
+  const onFallback = (m: FakeMapInstance) => satProxyTiles(m).every((t) => t.startsWith(`${SAT_PROXY_FALLBACK_URL}/`));
+
+  it('si ja és bloquejat en obrir el radar, les franges i les capes es demanen a workers.dev', async () => {
+    blocked = true;
+    onlyFallback();
+    const map = await mountRadar();
+    await hd('Meteosat');
+
+    expect(map.sources.get(`ltg-src-${LIGHTNING_LATEST}`)).toMatchObject({
+      tiles: [`${SAT_PROXY_FALLBACK_URL}/lightning/v1/${LIGHTNING_LATEST}/{z}/{x}/{y}.png`]
+    });
+    expect(hdSource(map, `mtg-${MTG_LATEST}`)?.tiles).toEqual([`${SAT_PROXY_FALLBACK_URL}/hd/mtg/v1/${MTG_LATEST}/{z}/{x}/{y}.png`]);
+    expect(hdTargets(map)).toEqual([`hd-meteosat-layer-mtg-${MTG_LATEST}`]);
+    // Totes les fonts del worker (llamps, HD i, si n'hi ha, l'IR global de LibreWXR).
+    expect(onFallback(map)).toBe(true);
+    expect(calls).toContain(`${SAT_PROXY_FALLBACK_URL}/lightning/latest`);
+    expect(calls).toContain(`${SAT_PROXY_FALLBACK_URL}/hd/meteosat/latest`);
+    expect(calls.filter((u) => u.startsWith(SAT_PROXY_PRIMARY_URL))).toEqual([]);
+    expect(map.errors).toEqual([]);
+  });
+
+  it('si comença amb el radar obert, la primera crida que falla fa passar a workers.dev les capes ja creades', async () => {
+    const map = await mountRadar();
+    expect(map.sources.get(`ltg-src-${LIGHTNING_LATEST}`)).toMatchObject({
+      tiles: [`${SAT_PROXY_PRIMARY_URL}/lightning/v1/${LIGHTNING_LATEST}/{z}/{x}/{y}.png`]
+    });
+
+    blocked = true;
+    onlyFallback();
+    await hd('Meteosat');
+    await act(async () => { await sleep(30); });
+
+    expect(calls).toContain(`${SAT_PROXY_PRIMARY_URL}/hd/meteosat/latest`);
+    expect(calls).toContain(`${SAT_PROXY_FALLBACK_URL}/hd/meteosat/latest`);
+    expect(hdTargets(map)).toEqual([`hd-meteosat-layer-mtg-${MTG_LATEST}`]);
+    expect(hdSource(map, `mtg-${MTG_LATEST}`)?.tiles).toEqual([`${SAT_PROXY_FALLBACK_URL}/hd/mtg/v1/${MTG_LATEST}/{z}/{x}/{y}.png`]);
+    expect(map.sources.get(`ltg-src-${LIGHTNING_LATEST}`)).toMatchObject({
+      tiles: [`${SAT_PROXY_FALLBACK_URL}/lightning/v1/${LIGHTNING_LATEST}/{z}/{x}/{y}.png`]
+    });
+    expect(onFallback(map)).toBe(true);
+    expect(map.errors).toEqual([]);
+  });
+
+  it("una tessel·la del worker que no arriba per xarxa torna a triar l'adreça; un 404, no", async () => {
+    const map = await mountRadar();
+    const sourceId = `ltg-src-${LIGHTNING_LATEST}`;
+    blocked = true;
+    onlyFallback();
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(Date.now() + WORKER_RECHECK_MIN_MS + 1000);
+    const probes = probe.mock.calls.length;
+
+    // Tessel·la fora de rang: el worker hi és.
+    await act(async () => { map.emit('error', { error: { status: 404, message: 'Not Found' }, sourceId }); await sleep(30); });
+    expect(probe.mock.calls.length).toBe(probes);
+    expect(onFallback(map)).toBe(false);
+
+    await act(async () => {
+      map.emit('error', { error: { message: `Failed to fetch ${SAT_PROXY_PRIMARY_URL}/lightning/v1/${LIGHTNING_LATEST}/5/16/11.png` }, sourceId });
+      await sleep(30);
+    });
+    expect(probe.mock.calls.slice(probes).map((c) => c[0])).toEqual([SAT_PROXY_PRIMARY_URL, SAT_PROXY_FALLBACK_URL]);
+    expect(map.sources.get(sourceId)).toMatchObject({
+      tiles: [`${SAT_PROXY_FALLBACK_URL}/lightning/v1/${LIGHTNING_LATEST}/{z}/{x}/{y}.png`]
+    });
+    expect(onFallback(map)).toBe(true);
   });
 });
