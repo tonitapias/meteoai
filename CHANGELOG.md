@@ -1,8 +1,19 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.70.0...v3.71.0](https://github.com/tonitapias/meteoai/compare/v3.70.0...v3.71.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.71.0...v3.72.0](https://github.com/tonitapias/meteoai/compare/v3.71.0...v3.72.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## ⏳ Novetats de la v3.72.0: l'anàlisi de la IA, sense text provisional
+
+- **Un esquelet mentre la IA pensa.** En obrir l'app, la targeta de l'anàlisi +6h mostrava primer un resum fet amb les regles i, uns segons després, el text de la IA el substituïa: semblava que la previsió canviava sola. Ara, mentre la IA respon, la targeta mostra la seva forma buida (el títol, les línies del text i els consells), i el text de la IA s'escriu una sola vegada.
+- **El resum de les regles, només si la IA no respon.** Si la IA falla, si Gemini i Groq cauen alhora (abans es veia «Connexió perduda» amb un avís de precaució fix) o si passen 10 segons, surt el resum fet amb les regles, amb el seu nivell d'avís; si la IA arriba més tard, el substitueix. Amb la previsió desada, el resum surt de seguida, com abans.
+- En anglès, la targeta es diu sempre «AI Weather Analysis». Als quatre idiomes.
+
+## 🛠️ Millores publicades entre la v3.71.0 i la v3.72.0
+
+- **La lluna surt i es pon a la mateixa hora a tot arreu.** La frase de l'arc «Aquesta nit» donava la sortida uns 2,5 minuts més tard i la posta uns 2,5 minuts abans que el modal Fase lunar i la fila de la lluna; ara totes tres diuen la mateixa hora, la de quan la vora de dalt del disc toca l'horitzó.
+- **«Avui», al modal Fase lunar, és la lluna que hi ha al cel.** De matinada, amb la lluna encara a dalt, «Avui» mostrava la que havia de sortir aquella tarda mentre la fila de la lluna deia quan es ponia la d'ara; ara mostra la d'ara, amb la seva sortida (encara que fos ahir) i la seva posta.
 
 ## ✍️ Novetats de la v3.71.0: el titular de la benvinguda, escrit a mà
 
