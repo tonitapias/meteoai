@@ -17,7 +17,8 @@ import * as Sentry from "@sentry/react";
 import { cacheService } from './cacheService';
 import { compassPhraseCa, lightningBand, lightningMinutesAgo, LIGHTNING_NEAR_KM, type LightningNearby } from './lightningService';
 import { polishAiText } from '../utils/aiTextPolish';
-import { 
+import { fetchWorker } from './workerBase';
+import {
     GEMINI_PROXY_URL, 
     AI_CACHE_TTL 
 } from '../constants/aiConfig';
@@ -1238,15 +1239,15 @@ ${windowSummary ? `
         `;
 
         try {
-            const response = await fetch(GEMINI_PROXY_URL, {
+            // Per l'adreça del worker que respon (vegeu workerBase.ts: els bloquejos de LaLiga tallen api.meteotoniai.com).
+            const response = await fetchWorker('', 30000, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    prompt: prompt, 
+                body: JSON.stringify({
+                    prompt: prompt,
                     lang: language,
-                    model: 'gemini-3.5-flash-lite' 
-                }),
-                signal: AbortSignal.timeout(30000) 
+                    model: 'gemini-3.5-flash-lite'
+                })
             });
 
             if (!response.ok) {
