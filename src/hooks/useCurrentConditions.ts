@@ -7,9 +7,10 @@ import { calculateEffectiveCloudCover } from '../utils/rules/cloudRules';
 import { ExtendedWeatherData, StrictCurrentWeather } from '../types/weatherLogicTypes';
 import { getComparisonVal } from '../utils/weatherMappers';
 import { isTropicalRainGateHour } from '../utils/tropicalRainGate';
+import { resolveFreezingLevel, type HourlySeries, type HourlyComparison } from '../utils/hourlyWeatherCode';
 
 // Definim un tipus bàsic per a les dades del gràfic que necessitem aquí
-type ChartDataSubset = { rain: number; snowLevel: number | null }[];
+type ChartDataSubset = { rain: number; snowLevel: number | null; freezingLevel?: number | null; snowInversion?: boolean }[];
 
 // HELPER RISC ZERO
 const getSafeArrNum = (arr: unknown, index: number, fallback: number = 0): number => {
@@ -60,7 +61,14 @@ export function useCurrentConditions(
   const nowRatesMmPerHour = useMemo(() => minutelyPreciseData.map(v => v * 4), [minutelyPreciseData]);
 
   const currentRainProbability = useMemo(() => chartData24h[0]?.rain || 0, [chartData24h]);
-  const currentFreezingLevel = useMemo(() => (chartData24h.length > 0 && chartData24h[0].snowLevel !== null) ? chartData24h[0].snowLevel + 300 : 2500, [chartData24h]);
+  // Isoterma 0 °C real de l'hora actual (la de la sèrie que llegeixen el giny i el modal de cota), o null si cap model
+  // en dona. Abans es refeia com a cota + 300 m: amb la cota tallada a 0 m, una isoterma de -120 m sortia com a 300 m
+  // (Kíev, 30-11-2026), i sense dades s'hi posaven 2.500 m que el giny mostrava com una cota de 2.200 m.
+  const currentFreezingLevel = useMemo<number | null>(() => {
+      const value = chartData24h[0]?.freezingLevel;
+      return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }, [chartData24h]);
+  const currentSnowInversion = useMemo(() => chartData24h[0]?.snowInversion === true, [chartData24h]);
   
   const currentCape = useMemo(() => getComparisonVal(weatherData?.hourly, 'cape', currentHourlyIndex) || 0, [weatherData, currentHourlyIndex]);
 
@@ -88,7 +96,13 @@ export function useCurrentConditions(
       } as unknown as StrictCurrentWeather;
 
       // Mateix filtre de pluja tropical que l'hora actual de l'evolució horària (vegeu utils/tropicalRainGate.ts).
-      return getRealTimeWeatherCode(enrichedCurrent, nowRatesMmPerHour, currentRainProbability, currentFreezingLevel, elevation,
+      // La isoterma per decidir neu o pluja: la real o, si cap model en dona, la mateixa aproximació que fan servir les
+      // hores de l'evolució horària (resolveFreezingLevel). Només per al codi: no es mostra enlloc.
+      const rawTemp = extractValidNum(currentRaw.temperature_2m) ?? extractValidArrayNum(hRaw.temperature_2m, idx);
+      const codeFreezingLevel = currentFreezingLevel
+          ?? resolveFreezingLevel(hRaw as HourlySeries, idx, elevation, rawTemp, weatherData.hourlyComparison as HourlyComparison);
+
+      return getRealTimeWeatherCode(enrichedCurrent, nowRatesMmPerHour, currentRainProbability, codeFreezingLevel, elevation,
           { tropicalRainGate: isTropicalRainGateHour(hRaw, idx) });
   }, [weatherData, nowRatesMmPerHour, currentRainProbability, currentFreezingLevel, currentHourlyIndex, currentCape]);
 
@@ -135,7 +149,7 @@ export function useCurrentConditions(
   const barometricTrend = useMemo(() => ({ trend: 'steady', val: 0 }), []); 
 
   return {
-      minutelyPreciseData, currentRainProbability, currentFreezingLevel, 
+      minutelyPreciseData, currentRainProbability, currentFreezingLevel, currentSnowInversion,
       effectiveWeatherCode, effectiveCloudCover, currentCape, weeklyExtremes, 
       currentDewPoint, reliability, barometricTrend
   };

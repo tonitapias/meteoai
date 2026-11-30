@@ -55,6 +55,23 @@ describe('StormModal — cisallament', () => {
     });
 });
 
+describe('StormModal — nivell de congelació', () => {
+    it("mostra el mateix valor d'ara que el giny de cota, i sota el terra ho diu en lloc d'una xifra negativa", () => {
+        const data = { ...buildWeather(), elevation: 169 } as ExtendedWeatherData;
+        const { container, unmount } = render(<StormModal weatherData={data} freezingLevel={-120} onClose={() => {}} lang="ca" />);
+        expect(container.textContent).toContain('Nivell de Congelaciósota el terra');
+        expect(container.textContent).not.toContain('-120 m');
+        unmount();
+        const { container: c2 } = render(<StormModal weatherData={data} freezingLevel={1420} onClose={() => {}} lang="ca" />);
+        expect(c2.textContent).toContain('Nivell de Congelació1420 m');
+    });
+
+    it('sense el valor del tauler, el de la sèrie horària', () => {
+        const { container } = render(<StormModal weatherData={buildWeather()} onClose={() => {}} lang="ca" />);
+        expect(container.textContent).toContain('Nivell de Congelació3800 m');
+    });
+});
+
 describe("StormModal — escala a l'eix vertical del gràfic", () => {
     it('1000 i 2000 J/kg (de 0 al sostre de 3000), al costat dels llindars', () => {
         const { container } = render(<StormModal weatherData={buildWeather()} onClose={() => {}} lang="ca" />);

@@ -41,6 +41,7 @@ import { getSmartForecastText, type SmartForecastText } from './smartForecastI18
 import { DashSample, SmartChartLegend, type LegendModel } from './SmartChartLegend';
 import { SmartChartReadout, type ReadoutItem } from './SmartChartReadout';
 import { MATRIX_BG } from './widgets/widgetStyles';
+import { getSnowLevelText } from '../utils/snowLevelText';
 
 type ChartLayer = 'temp' | 'rain' | 'precip' | 'wind' | 'cloud' | 'humidity' | 'snowLevel';
 type ChartTab = 'temp' | 'rain' | 'wind' | 'snow';
@@ -644,6 +645,11 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
 
   // Nom del model de la línia principal (el regional només si alguna hora en ve de debò).
   const principalLabel = regionalModelLabel && data.some(p => p.regional) ? regionalModelLabel : text.globalModel;
+  // La cota surt de la isoterma, i molts models regionals no la publiquen (ALADIN-CE, AROME HD...): llavors és la del
+  // global, i la línia i la lectura de la pestanya de neu no porten el nom del regional.
+  const snowText = getSnowLevelText(lang);
+  const isRegionalPoint = (p: HourlyChartPoint): boolean => (activeTab === 'snow' ? p.snowRegional === true : p.regional);
+  const lineLabel = activeTab === 'snow' && !data.some(p => p.snowRegional === true) ? text.globalModel : principalLabel;
   const updatedTime = updatedAt?.match(/T(\d{2}:\d{2})/)?.[1] ?? null;
   const sourceText = updatedTime ? text.legend.source.replace('{model}', principalLabel).replace('{time}', updatedTime) : principalLabel;
   const legendModels: LegendModel[] = availableModels.map(key => ({
@@ -662,7 +668,7 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
   const formatValue = (tab: ChartTab, p: HourlyChartPoint): string | null => {
       if (tab === 'temp') return p.temp === null ? null : degrees(p.temp);
       if (tab === 'wind') return p.wind === null ? null : `${Math.round(p.wind)} km/h`;
-      if (tab === 'snow') return p.snowLevel === null ? null : meters(p.snowLevel);
+      if (tab === 'snow') return p.snowInversion ? snowText.inversion : p.snowLevel === null ? null : meters(p.snowLevel);
       // Pluja als models: volum i probabilitat junts ("0,4 mm · 55%"); un model sense probabilitat (AIFS) només en porta el volum.
       const mm = p.precip === null ? null : `${oneDecimal(p.precip)} mm`;
       const pct = p.rain === null ? null : `${Math.round(p.rain)}%`;
@@ -701,7 +707,7 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
           nowLabel={text.legend.now}
           value={primaryValue}
           note={primaryNote}
-          source={point ? (point.regional && regionalModelLabel ? regionalModelLabel : text.globalModel) : null}
+          source={point ? (isRegionalPoint(point) && regionalModelLabel ? regionalModelLabel : text.globalModel) : null}
           models={readoutModels}
           hint={text.strip.hint}
           aside={<Agreement level={agreementOf[activeTab]} explanation={explanation[activeTab]} text={text.agreement} />}
@@ -768,7 +774,9 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
               notes: null,
               charts: snowDisplay === 'above-cap'
                   ? <SnowCompactCard label={snowLabel} value={`> ${snowCap.toLocaleString(locale)} m`} message={text.snow.above.replace('{cap}', snowCap.toLocaleString(locale))} />
-                  : <SnowCompactCard label={snowLabel} value={null} message={text.snow.noData} />
+                  : snowDisplay === 'inversion'
+                      ? <SnowCompactCard label={snowLabel} value={snowText.inversion} message={`${snowText.inversionHint}. ${snowText.inversionPrecip}.`} />
+                      : <SnowCompactCard label={snowLabel} value={null} message={text.snow.noData} />
           }
   };
 
@@ -829,7 +837,7 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10.5px] text-slate-400">
               <span className="flex items-center gap-1.5">
                   <span className="w-3.5 h-[2.5px] rounded-full" style={{ backgroundColor: TAB_COLOR[activeTab] }} aria-hidden="true"></span>
-                  {principalLabel}
+                  {lineLabel}
               </span>
               {hasModels && (
                   <span className="flex items-center gap-1.5">

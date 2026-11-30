@@ -17,9 +17,9 @@
 import type { ExtendedWeatherData, StrictCurrentWeather } from '../types/weatherLogicTypes';
 import type { WeatherUnit } from './formatters';
 import { getInversionCorrectedTemp } from './rules/temperatureCorrections';
-import { calculateSnowLevel } from './rules/winterRules';
+import { isSnowLevelInversion, resolveSnowLevel } from './rules/winterRules';
 import { resolveIsDay } from './hourlyWeatherCode';
-import { REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
+import { REGIONAL_FREEZING_FLAG_KEY, REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 import { extractValidArrayNum, extractValidNum, getSafeLatitude, getSafeMonthFromIso } from './weatherMath';
 
 export const CHART_MODEL_KEYS = ['ecmwf', 'gfs', 'icon', 'aifs'] as const;
@@ -40,8 +40,18 @@ export type HourlyChartPoint = {
     snowfall?: number | null;
     wind: number | null;
     gusts: number | null;
-    /** Cota de neu (m). */
+    /** Cota de neu (m). null sense isoterma o amb inversió (vegeu `snowInversion`). */
     snowLevel: number | null;
+    /**
+     * A terra glaça i la isoterma és amunt (capa càlida en altura): no es dona cota de neu i `snowLevel` és null
+     * (rules/winterRules.ts::isSnowLevelInversion). Opcional perquè les sèries antigues dels tests no el porten.
+     */
+    snowInversion?: boolean;
+    /**
+     * La isoterma de la línia PRINCIPAL ve del model regional. Molts no la publiquen (AROME HD, ALADIN-CE...) i hi
+     * queda la del global: llavors la cota no porta el nom del regional. Sempre false als models de comparació.
+     */
+    snowRegional?: boolean;
     /**
      * Aquesta hora de la línia PRINCIPAL ve d'un model regional (AROME HD...) i no del model global.
      * Sempre false a les sèries de models de comparació, que són globals.
@@ -75,6 +85,7 @@ export const buildHourlyChartSeries = (
     // Les hores sense marca de temps es descarten per a TOTES les sèries alhora, perquè segueixin alineades.
     const validIndices = indices.filter(i => typeof times[i] === 'string');
     const latitude = getSafeLatitude(weatherData.location);
+    const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
     const comparisonRaw = weatherData.hourlyComparison as
         | Partial<Record<ChartModelKey, Record<string, unknown>[] | undefined>>
         | undefined;
@@ -99,7 +110,8 @@ export const buildHourlyChartSeries = (
         fallback: Reader | null,
         isDay: boolean,
         snowSource: number | null,
-        regional: boolean
+        regional: boolean,
+        snowRegional: boolean
     ): HourlyChartPoint => {
         const time = String(times[idx]);
         const pick = (key: string): number | null => read(key) ?? fallback?.(key) ?? null;
@@ -128,7 +140,10 @@ export const buildHourlyChartSeries = (
             snowfall: read('snowfall'),
             wind: read('wind_speed_10m'),
             gusts: read('wind_gusts_10m'),
-            snowLevel: calculateSnowLevel(snowSource),
+            // La cota es jutja amb la temperatura CRUA del mateix model (la corregida és només per mostrar).
+            snowLevel: resolveSnowLevel(snowSource, elevation, rawTemp),
+            snowInversion: isSnowLevelInversion(snowSource, elevation, rawTemp),
+            snowRegional,
             regional,
             isDay
         };
@@ -149,7 +164,8 @@ export const buildHourlyChartSeries = (
         const isDay = resolveIsDay(hourly, idx, () => true);
         isDayAt.set(idx, isDay);
         const regional = extractValidArrayNum(hourly[REGIONAL_TEMP_FLAG_KEY], idx) === 1;
-        return buildPoint(idx, primaryReader(idx), null, isDay, primaryFreezingLevel(idx), regional);
+        const snowRegional = extractValidArrayNum(hourly[REGIONAL_FREEZING_FLAG_KEY], idx) === 1;
+        return buildPoint(idx, primaryReader(idx), null, isDay, primaryFreezingLevel(idx), regional, snowRegional);
     });
 
     if (!comparisonRaw) return { primary, comparison: null };
@@ -166,7 +182,7 @@ export const buildHourlyChartSeries = (
             const ownIsDay = read('is_day');
             const isDay = ownIsDay !== null ? ownIsDay >= 1 : (isDayAt.get(idx) ?? true);
             // La cota de neu d'un model és la SEVA (ECMWF i AIFS no la publiquen: línia absent, no inventada).
-            return buildPoint(idx, read, primaryReader(idx), isDay, read('freezing_level_height'), false);
+            return buildPoint(idx, read, primaryReader(idx), isDay, read('freezing_level_height'), false, false);
         });
         const hasData = points.some(p => p.temp !== null || p.precip !== null || p.wind !== null);
         comparison[model] = hasData ? points : [];

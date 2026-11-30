@@ -5,7 +5,8 @@ import { WIDGET_BASE_STYLE, TITLE_STYLE, MATRIX_BG } from './widgetStyles';
 import { getTrans } from './widgetHelpers';
 import { Language } from '../../translations';
 import { buildSnowLevelWindow } from '../../utils/snowLevelWindow';
-import { calculateSnowLevel } from '../../utils/rules/winterRules';
+import { calculateSnowLevel, isFreezingLevelBelowGround } from '../../utils/rules/winterRules';
+import { getSnowLevelText } from '../../utils/snowLevelText';
 
 // Giny panoràmic: ocupa tota l'última fila de la graella (vegeu `fullRow` a DetailWidgetsGrid), així que
 // a l'esquerra hi ha la xifra d'ara i la mínima de 48 h, i a la dreta un perfil altitud × temps on la
@@ -28,7 +29,7 @@ const PLOT_BOTTOM = 90;
 const STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
 const niceStep = (range: number) => STEPS.find(s => range / s <= 4) ?? 10000;
 
-export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevation }: WidgetProps) => {
+export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, lang, chartData, elevation }: WidgetProps) => {
     const safeLang: Language = T[lang as Language] ? (lang as Language) : 'ca';
     const t = T[safeLang];
     const tGlobal = getTrans(lang) as Record<string, unknown>;
@@ -40,7 +41,9 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
     const hasValidData = typeof freezingLevel === 'number' && !isNaN(freezingLevel);
     // El límit de neu sol situar-se uns 300m per sota de la isoterma 0ºC (mateix càlcul que el modal i que el nom
     // accessible de la targeta: calculateSnowLevel, abans una còpia en línia de la mateixa fórmula).
-    const snowLimit = calculateSnowLevel(freezingLevel);
+    // Amb inversió (a terra glaça i la isoterma és amunt) no es dona cota: es diu, no es dona cap xifra.
+    const snowLimit = snowInversion ? null : calculateSnowLevel(freezingLevel);
+    const snowText = getSnowLevelText(safeLang);
 
     const isFt = unit === 'imperial' || unit === 'F';
     const toDisplay = (m: number) => Math.round(isFt ? m * 3.28084 : m);
@@ -48,6 +51,10 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
     const unitShort = isFt ? 'ft' : 'm';
     const displayLevel = snowLimit !== null ? toDisplay(snowLimit) : '--';
     const hereM = typeof elevation === 'number' && isFinite(elevation) ? elevation : null;
+    // Isoterma per sota del terra (ICON la dona negativa quan tota la columna és sota 0 °C): es diu, no es dona la xifra.
+    const freezingText = hasValidData
+        ? (isFreezingLevelBelowGround(freezingLevel, hereM ?? 0) ? snowText.belowGround : `${toDisplay(freezingLevel)} ${unitShort}`)
+        : null;
 
     const { entries, min } = useMemo(() => buildSnowLevelWindow(chartData), [chartData]);
 
@@ -102,8 +109,24 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
             prevDay = day;
         });
 
+        // Hores d'inversió (terra glaçat, isoterma amunt): no tenen cota i la línia s'hi talla. Es tenyeixen d'ambre
+        // (com a la taula del model regional) perquè el forat no sembli una dada que falta; la més ampla porta el nom.
+        const half = 50 / (n - 1);
+        const inversionBands: { x: number; w: number }[] = [];
+        entries.forEach((e, i) => {
+            if (!e.inversion) return;
+            const x0 = Math.max(0, xOf(i) - half);
+            const x1 = Math.min(100, xOf(i) + half);
+            const last = inversionBands[inversionBands.length - 1];
+            if (last && i > 0 && entries[i - 1].inversion) last.w = x1 - last.x;
+            else inversionBands.push({ x: x0, w: x1 - x0 });
+        });
+        const widestBand = inversionBands.reduce<{ x: number; w: number } | null>((best, b) => (!best || b.w > best.w ? b : best), null);
+
         const first = entries[0].snowLevel;
         return {
+            inversionBands,
+            widestBand,
             linePath,
             snowZonePath,
             ticks,
@@ -139,14 +162,29 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
                 {hasValidData && (
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-sky-500/20 bg-black/40 shrink-0">
                         <Thermometer className="w-3 h-3 text-sky-300" />
-                        <span className="text-[10px] font-mono font-bold text-sky-100 tabular-nums">{t.freezing} · {toDisplay(freezingLevel)} {unitShort}</span>
+                        <span className="text-[10px] font-mono font-bold text-sky-100 tabular-nums">{t.freezing} · {freezingText}</span>
                     </div>
                 )}
             </div>
 
             <div className="flex-1 flex flex-col sm:flex-row gap-3 sm:gap-5 z-10 relative min-h-0">
                 {/* Xifra d'ara + mínima de les pròximes 48 h */}
-                <div className="flex sm:flex-col items-center sm:items-start justify-between sm:justify-center gap-3 sm:gap-4 sm:w-48 lg:w-56 shrink-0 px-1">
+                {/* Amb inversió el text és més llarg que una xifra: en mòbil, la mínima de 48 h va a sota i no s'aixafa */}
+                <div className={`flex ${snowInversion && hasValidData ? 'flex-col items-start justify-center' : 'items-center sm:items-start justify-between sm:justify-center'} sm:flex-col gap-3 sm:gap-4 sm:w-48 lg:w-56 shrink-0 px-1`}>
+                    {snowInversion && hasValidData ? (
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.now}</span>
+                            <span className="text-2xl sm:text-3xl font-black tracking-tighter leading-none text-white">
+                                {snowText.inversion}
+                            </span>
+                            <span className="text-[11px] font-bold leading-snug text-sky-200 mt-1.5">
+                                {snowText.inversionHint}
+                            </span>
+                            <span className="text-[11px] font-bold leading-snug text-amber-200/90 mt-1">
+                                {snowText.inversionPrecip}
+                            </span>
+                        </div>
+                    ) : (
                     <div className="flex flex-col">
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.now}</span>
                         <span className={`text-4xl sm:text-5xl font-black tracking-tighter tabular-nums leading-none ${hasValidData ? 'text-white' : 'text-slate-600'}`}>
@@ -156,6 +194,7 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
                             {hasValidData ? unitLabel : t.noData}
                         </span>
                     </div>
+                    )}
                     {minText && (
                         <div className="flex items-start gap-2 sm:pt-3 sm:border-t sm:border-white/5 sm:w-full">
                             <Snowflake className="w-3.5 h-3.5 text-rose-300 mt-0.5 shrink-0" />
@@ -204,6 +243,9 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
                                 </>
                             ) : null}
 
+                            {chart?.inversionBands.map(b => (
+                                <rect key={b.x} x={b.x} y="0" width={b.w} height="100" fill="#fbbf24" fillOpacity="0.09" />
+                            ))}
                             {chart?.hereY != null && (
                                 <line x1="0" x2="100" y1={chart.hereY} y2={chart.hereY} stroke="#fbbf24" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
                             )}
@@ -223,6 +265,11 @@ export const SnowLevelWidget = ({ freezingLevel, unit, lang, chartData, elevatio
                                 {chart.hereY !== null && hereM !== null && (
                                     <span className={`absolute right-1.5 ${chart.hereY < 20 ? 'translate-y-0.5' : '-translate-y-full'} px-1 rounded-sm bg-black/50 text-[10px] font-mono font-bold text-amber-300/80 tabular-nums`} style={{ top: `${chart.hereY}%` }}>
                                         {t.here} · {toDisplay(hereM)} {unitShort}
+                                    </span>
+                                )}
+                                {chart.widestBand && (
+                                    <span className="absolute top-1 -translate-x-1/2 px-0.5 rounded-sm bg-black/40 text-[9px] font-black uppercase tracking-wider text-amber-300/90 whitespace-nowrap" style={{ left: `${Math.min(92, Math.max(8, chart.widestBand.x + chart.widestBand.w / 2))}%` }}>
+                                        {chart.widestBand.w >= 18 ? snowText.inversion : snowText.inversionShort}
                                     </span>
                                 )}
                                 {chart.nowPoint && (

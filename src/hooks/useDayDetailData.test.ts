@@ -118,6 +118,25 @@ describe('useDayDetailData: gràfic del detall de dia', () => {
         expect(none.result.current.nowIndex).toBeNull();
     });
 
+    it("un dia d'inversió (terra glaçat, isoterma amunt) no dona cap cota: ho diu i la targeta hi és", () => {
+        // Kíev, 3-12-2026: -9 a -1 °C a terra i la isoterma d'ICON a 1.470-1.770 m. Abans: "Cota neu 1170 - 1470m".
+        const frozen = {
+            ...data,
+            elevation: 169,
+            hourly: {
+                ...data.hourly,
+                temperature_2m: Array.from({ length: HOURS }, () => -5),
+                freezing_level_height: Array.from({ length: HOURS }, () => 1600)
+            }
+        } as unknown as ExtendedWeatherData;
+        const { result } = renderHook(() => useDayDetailData(frozen, 0));
+        expect(result.current.hourlyData.every(p => p.snowLevel === null && p.snowInversion === true)).toBe(true);
+        expect(result.current.snowLevelInversion).toBe(true);
+        expect(result.current.snowLevelRelevant).toBe(true);
+        // El dia normal del fixture (5 °C i isoterma a 1.500 m) no és d'inversió.
+        expect(renderHook(() => useDayDetailData(data, 0)).result.current.snowLevelInversion).toBe(false);
+    });
+
     it('la cota de neu del resum surt de la mateixa sèrie que dibuixa el gràfic', () => {
         const { result } = renderHook(() => useDayDetailData(data, 0));
         // freezing_level 1500 m − buffer de cota → mateix valor a totes les hores → "NNNm" sense rang.

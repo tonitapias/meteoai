@@ -33,6 +33,7 @@ import { getHourCodesByDate, type HourlySeries } from '../utils/hourlyWeatherCod
 import { MATRIX_BG } from './widgets/widgetStyles';
 import { useMinWidth } from './solar/useMinWidth';
 import { isRegionalModelActive } from '../constants/regionalModels';
+import { getSnowLevelText } from '../utils/snowLevelText';
 
 interface DayDetailModalProps {
   weatherData: ExtendedWeatherData | null;
@@ -78,7 +79,7 @@ export default function DayDetailModal({
 
   const {
     dayData, extremes, dayCode, avgDaylightClouds, windMax, gustsMax, precipProbMax, spread, isRegionalDay,
-    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, daylightSec, neighbours, dayIndices, nowIndex
+    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, daylightSec, neighbours, dayIndices, nowIndex
   } = useDayDetailData(data, selectedDayIndex, unit);
 
   const [view, setView] = useState<HoursView>('column');
@@ -319,7 +320,9 @@ export default function DayDetailModal({
           noteClass: uvCategory?.color, noteTestId: 'note-uv', testId: 'stat-uv'
       },
       snowLevelRelevant
-          ? { label: td.snowLevel, value: snowLevelText, testId: 'stat-snow' }
+          ? snowLevelInversion
+              ? { label: td.snowLevel, value: getSnowLevelText(lang).inversion, note: getSnowLevelText(lang).inversionNote, noteTestId: 'note-snow', testId: 'stat-snow' }
+              : { label: td.snowLevel, value: snowLevelText, testId: 'stat-snow' }
           : {
               label: td.sunShort, value: sunshineValue, testId: 'stat-sunshine', noteTestId: 'note-sunshine',
               note: sunshineValue !== '--' && daylightSec !== null ? `${td.outOf} ${formatHoursMinutes(daylightSec)}` : undefined

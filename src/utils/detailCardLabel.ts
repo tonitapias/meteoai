@@ -14,6 +14,7 @@ import { formatVisibilityKm, type VisibilityBound } from './visibilityDisplay';
 import { effectiveCloudCoverNow } from './cloudCoverLevel';
 import { getMoonPhaseName, getNamedMoonPhase } from './lunarPhases';
 import { calculateSnowLevel } from './rules/winterRules';
+import { getSnowLevelText } from './snowLevelText';
 import type { NextSunEvent } from './solar/nextSunEvent';
 
 /** El valor de cada giny, el mateix que rep el giny (DetailWidgetsGrid els passa tots dos de la mateixa variable). */
@@ -33,8 +34,11 @@ export type DetailCardInput =
   /** L'instant de la pestanya Cel (ms): el nom de la fase és el del dia, com a la fila de la lluna. */
   | { id: 'moon'; nowMs: number }
   | { id: 'sun'; next: NextSunEvent | null }
-  /** Nivell de congelació (m): la cota de neu en surt amb calculateSnowLevel, com al giny. */
-  | { id: 'snowLevel'; freezingLevel: number | null | undefined; unit: WeatherUnit };
+  /**
+   * Nivell de congelació (m): la cota de neu en surt amb calculateSnowLevel, com al giny. Amb inversió (terra glaçat i
+   * isoterma amunt) no es dona cota i es diu "inversió", com al giny.
+   */
+  | { id: 'snowLevel'; freezingLevel: number | null | undefined; unit: WeatherUnit; inversion?: boolean };
 
 export type DetailCardId = DetailCardInput['id'];
 
@@ -99,6 +103,7 @@ const withValue = (input: DetailCardInput, lang: Language): string | null => {
       return input.next ? `${name}, ${fill(SUN_EVENT[lang][input.next.kind], input.next.time)}` : null;
     case 'snowLevel': {
       // SnowLevelWidget: en metres, o en peus si la unitat és °F.
+      if (input.inversion && isNum(input.freezingLevel)) return `${name}: ${getSnowLevelText(lang).inversion.toLowerCase()}`;
       const snow = calculateSnowLevel(input.freezingLevel);
       if (snow === null) return null;
       return input.unit === 'F' ? `${name} ${Math.round(snow * 3.28084)} ft` : `${name} ${Math.round(snow)} m`;

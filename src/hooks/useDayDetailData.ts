@@ -156,6 +156,13 @@ export const useDayDetailData = (
     [hourlyData]
   );
 
+  // Cap hora del dia amb cota perquè totes les que tenen isoterma són d'inversió (terra glaçat, capa càlida en
+  // altura): no es dona cap cota. Abans aquestes hores donaven 1.170-1.470 m amb -9 °C a terra (Kíev, 3-12-2026).
+  const snowLevelInversion = useMemo(
+    () => snowLevels.length === 0 && hourlyData.some(d => d.snowInversion === true),
+    [snowLevels, hourlyData]
+  );
+
   const snowLevelText = useMemo(() => {
      if (snowLevels.length === 0) return "---";
 
@@ -181,8 +188,10 @@ export const useDayDetailData = (
     // 3.500 m, i a Barcelona (12 m) sortia una cota de 3.200 m (auditoria d'UX del 16/11/2026, B4).
     const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
     const limit = Math.min(WEATHER_THRESHOLDS.DEFAULTS.MAX_DISPLAY_SNOW_LEVEL, elevation + SNOW_LEVEL_NEAR_M);
+    // Un dia d'inversió (a terra glaça i la isoterma és amunt) també és un dia de cota: es diu que no n'hi ha.
+    if (snowLevelInversion) return true;
     return snowLevels.length > 0 && Math.min(...snowLevels) <= limit;
-  }, [weatherData, selectedDayIndex, snowLevels]);
+  }, [weatherData, selectedDayIndex, snowLevels, snowLevelInversion]);
 
   // Segons de llum del dia (sortida → posta), o null si falta alguna de les dues hores.
   const daylightSec = useMemo(() => daylightSeconds(dayData?.sunrise, dayData?.sunset), [dayData]);
@@ -200,6 +209,6 @@ export const useDayDetailData = (
   // que assumia un bloc contigu de 24 posicions.
   return {
     dayData, extremes, dayCode, avgDaylightClouds, windMax, gustsMax, precipProbMax, spread, isRegionalDay,
-    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, daylightSec, neighbours, dayIndices, nowIndex
+    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, daylightSec, neighbours, dayIndices, nowIndex
   };
 };

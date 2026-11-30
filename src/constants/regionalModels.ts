@@ -221,6 +221,13 @@ export const isRegionalModelActive = (source: string | null | undefined): boolea
 export const REGIONAL_TEMP_FLAG_KEY = 'regional_temperature_2m';
 
 /**
+ * Com REGIONAL_TEMP_FLAG_KEY, per a la isoterma 0 °C: molts models regionals no la publiquen (AROME HD, ALADIN-CE,
+ * HRDPS...) i a la sèrie combinada hi queda la del model global. Sense aquesta marca, la cota de neu sortia amb el nom
+ * del model regional (Kíev, 30-11-2026: "ALADIN-CE" amb la isoterma d'ICON).
+ */
+export const REGIONAL_FREEZING_FLAG_KEY = 'regional_freezing_level_height';
+
+/**
  * Regex compartida per netejar els sufixos de model que Open-Meteo afegeix
  * a les claus quan es demanen múltiples `models=` (p.ex. `temperature_2m_icon_d2`).
  * Es genera a partir del registre perquè regionalModelEngine.ts i useRegionalModel.ts

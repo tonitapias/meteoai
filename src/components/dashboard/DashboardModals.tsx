@@ -106,6 +106,7 @@ export const DashboardModals = () => {
             {modals.showStormModal && (
                 <StormModal
                     weatherData={weatherData}
+                    freezingLevel={calculations.currentFreezingLevel ?? null}
                     onClose={() => actions.setShowStormModal(false)}
                     lang={flags.lang}
                 />
@@ -158,6 +159,8 @@ export const DashboardModals = () => {
             {modals.showSnowLevelModal && (
                 <SnowLevelModal
                     freezingLevel={calculations.currentFreezingLevel ?? null}
+                    snowInversion={calculations.currentSnowInversion === true}
+                    elevation={typeof weatherData.elevation === 'number' ? weatherData.elevation : null}
                     chartDataFull={calculations.chartDataFull || []}
                     unit={flags.unit}
                     onClose={() => actions.setShowSnowLevelModal(false)}

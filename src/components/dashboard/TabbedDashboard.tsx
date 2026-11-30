@@ -278,6 +278,7 @@ const useWidgetGridProps = () => {
         lang: flags.lang,
         unit: flags.unit,
         freezingLevel: calculations.currentFreezingLevel ?? null,
+        snowInversion: calculations.currentSnowInversion === true,
         chartDataFull: calculations.chartDataFull,
         effectiveCode: calculations.effectiveWeatherCode,
         onShowStormModal: () => actions.setShowStormModal(true),

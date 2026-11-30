@@ -215,6 +215,12 @@ describe('cota de neu', () => {
         expect(classifySnowLevel(series(() => ({ snowLevel: 3500 })), 3500)).toBe('chart');
     });
 
+    it("sense cap cota perquè totes les hores són d'inversió, 'inversion' (no 'no-data')", () => {
+        expect(classifySnowLevel(series(() => ({ snowLevel: null, snowInversion: true })), 3500)).toBe('inversion');
+        // Amb alguna hora amb cota, es dibuixa (les d'inversió queden com a forat).
+        expect(classifySnowLevel(series(i => ({ snowLevel: i < 3 ? 800 : null, snowInversion: i >= 3 })), 3500)).toBe('chart');
+    });
+
     it("les hores sense cota no impedeixen classificar les que en tenen", () => {
         expect(classifySnowLevel(series(i => ({ snowLevel: i < 12 ? null : 4000 })), 3500)).toBe('above-cap');
     });

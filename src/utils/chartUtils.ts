@@ -113,7 +113,9 @@ export const calculateAxis = (values: number[], layer: string): ChartAxis => {
 
     if (layer === 'precip') return calculateNiceTicks(0, Math.max(hi, 1));
     if (layer === 'wind') return calculateNiceTicks(0, Math.max(hi, 10));
-    if (layer === 'snowLevel') return calculateNiceTicks(lo, hi);
+    // La cota mai és negativa (calculateSnowLevel la talla a 0 m): amb totes les hores a 0 m (tota la columna sota 0 °C),
+    // el rang buit s'eixamplava cap avall i l'eix marcava "-1" i "-0,5" (Kíev, 30-11-2026). Rang mínim de 200 m cap amunt.
+    if (layer === 'snowLevel') return calculateNiceTicks(lo, Math.max(hi, lo + 200));
     return calculateNiceTicks(lo, hi, { steps: [1, 2, 4, 5, 10] });
 };
 
