@@ -27,6 +27,7 @@ import type { Language } from '../../translations';
 import { mapboxUiStrings } from '../../utils/mapboxLocale';
 import { getSatProxyBase, onSatProxyBaseChange, recheckSatProxy, satProxyBase } from '../../services/satProxyBase';
 import { retargetTileSources, tileSourceUsesBase } from '../../utils/tileSourceRetarget';
+import { createNasaTrueColorSource, NASA_TRUECOLOR_SOURCE_ID } from '../../utils/nasaTrueColorSource';
 
 // --- CIRURGIA: FORAT NEGRE PER A CANCEL·LACIÓ DE XARXA ---
 const TRANSPARENT_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -406,23 +407,15 @@ export function useMapLifecycle({
       // finestra de dates (la més recent primer) per a cada tessel·la
       // concreta i cau a transparent si totes fallen — mateixa doctrina
       // "Risc Zero" que ja s'usa per a GOES/Meteosat/Himawari.
-      // `?v=2`: el worker l'ignora; només força el navegador a no reaprofitar
-      // les tessel·les negres que el worker servia abans (cache de 6 h) quan
-      // GIBS va començar a respondre 200 amb negre per als dies incomplets.
-      if (currentOverlays.nasaReal && !map.getSource('source-nasa-real')) {
-        map.addSource('source-nasa-real', {
-          type: 'raster',
-          tiles: [
-            `${satProxyBase()}/nasa-truecolor/{z}/{x}/{y}.jpg?v=2`
-          ],
-          tileSize: 256,
-          maxzoom: 8,
-          attribution: '&copy; NASA / NOAA'
-        });
+      // On el satèl·lit no hi va veure res (la foscor de l'hivern als pols),
+      // GIBS hi posa negre: la font és pròpia i el torna transparent, perquè
+      // s'hi vegi el mapa de fons (utils/nasaTrueColorSource.ts).
+      if (currentOverlays.nasaReal && !map.getSource(NASA_TRUECOLOR_SOURCE_ID)) {
+        map.addSource(NASA_TRUECOLOR_SOURCE_ID, createNasaTrueColorSource());
         map.addLayer({
           id: 'layer-nasa-real',
           type: 'raster',
-          source: 'source-nasa-real',
+          source: NASA_TRUECOLOR_SOURCE_ID,
           layout: { visibility: 'none' },
           paint: { 'raster-opacity': 0 }
         }, Z_LAYERS.PIS_3_LOW_ATMOS); // Estratigrafia: Sempre per sota dels núvols
