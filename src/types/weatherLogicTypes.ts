@@ -46,13 +46,10 @@ export interface TranslationMap {
   particlesLabel: string;
   alertParticles: string;
   wind: string;
-  tipWindbreaker: string;
   alertWindHigh: string;
   alertWindExtreme: string;
   heat: string;
   alertHeatExtreme: string;
-  tipHydration: string;
-  tipSunscreen: string;
   alertHeatHigh: string;
   sun: string;
   alertUV: string;
@@ -60,12 +57,6 @@ export interface TranslationMap {
   alertAir: string;
   cold: string;
   alertColdExtreme: string;
-  tipCoat: string;
-  tipThermal: string;
-  tipLayers: string;
-  tipUmbrella: string;
-  tipCalm: string;
-  tipCalmNight: string;
   aiWindStrong: string;
   aiWindMod: string;
   aiConfidence: string;

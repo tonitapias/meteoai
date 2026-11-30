@@ -60,24 +60,38 @@ describe('generateAIPrediction — cobertura de núvols del resum provisional', 
     });
 });
 
-// Auditoria d'UX del 16/11/2026 (A3): "Gaudeix del dia" a les 20:18. Sense res a dir, el consell depèn de si és de dia.
-describe('generateAIPrediction — consell tranquil de dia o de nit', () => {
-    const calm = { ...current, temperature_2m: 18, apparent_temperature: 18, relative_humidity_2m: 60, visibility: 20000 };
-    const tipsAt = (isDay: number) =>
-        generateAIPrediction({ ...calm, is_day: isDay } as StrictCurrentWeather, daily, hourly, 0, 'ca', 0, null, 'C').tips;
+// 30/11/2026: el resum local donava xips de consells ("Agafa paraigua", "Beu aigua", "Abric gruixut", "Gaudeix del dia").
+// Ara no en dona cap, com la IA: amb avís, AIInsights hi posa l'avís fix del perill (hazardTips.ts).
+describe('generateAIPrediction — sense consells', () => {
+    const at = (over: Record<string, unknown>, h: StrictHourlyWeather = hourly) =>
+        generateAIPrediction({ ...current, ...over } as StrictCurrentWeather, daily, h, 0, 'ca', 3, null, 'C');
 
-    it('de dia, "Gaudeix del dia"', () => {
-        expect(tipsAt(1)).toEqual([tr.tipCalm]);
+    it('ni amb calma, ni amb fred, calor, vent o pluja probable', () => {
+        const rainy = { ...hourly, precipitation_probability: [90] } as unknown as StrictHourlyWeather;
+        for (const out of [
+            at({ temperature_2m: 18, apparent_temperature: 18, is_day: 1 }),
+            at({ temperature_2m: -3, apparent_temperature: -6 }),
+            at({ temperature_2m: 37, apparent_temperature: 40, is_day: 1 }),
+            at({ wind_gusts_10m: 70 }),
+            at({}, rainy),
+        ]) {
+            expect(out.tips).toEqual([]);
+        }
     });
 
-    it('de nit, "Nit tranquil·la"', () => {
-        expect(tipsAt(0)).toEqual([tr.tipCalmNight]);
-        expect(tr.tipCalmNight).toBe('Nit tranquil·la');
-    });
-
-    it('té traducció en els quatre idiomes', () => {
-        for (const lang of ['ca', 'es', 'en', 'fr'] as const) {
-            expect((TRANSLATIONS[lang] as Record<string, unknown>).tipCalmNight).toBeTruthy();
+    // Els avisos i les frases del resum avisen del perill, però no diuen què s'ha de fer.
+    it('els avisos i les frases de temperatura i vent no donen consells, en cap idioma', () => {
+        const ADVICE: Record<string, RegExp> = {
+            ca: /abrigueu|caldrà roba|jaqueta|eviteu|evita |hidrata|compte|precaució/i,
+            es: /abríga|necesitarás|chaqueta|conviene|evita |hidrát|cuidado|precaución/i,
+            en: /bundle up|you'll need|jacket|bring|avoid|stay hydrated|watch|caution/i,
+            fr: /couvrez|nécessaires|veste|prévoyez|évitez|hydratez|attention|prudence/i,
+        };
+        const KEYS = ['aiTempFreezing', 'aiTempCold', 'aiTempCool', 'aiTempCoolEvening', 'aiTempHot', 'aiWindStrong',
+            'alertSnow', 'alertWindHigh', 'alertHeatExtreme', 'alertHeatHigh', 'alertDust', 'alertParticles'];
+        for (const [lang, re] of Object.entries(ADVICE)) {
+            const t = TRANSLATIONS[lang as 'ca'] as unknown as Record<string, string>;
+            for (const key of KEYS) expect(t[key], `${lang}/${key}`).not.toMatch(re);
         }
     });
 });
@@ -247,7 +261,7 @@ describe('generateAIPrediction — índex de l\'hora actual', () => {
         const probs = times.map((_, i) => (i >= 25 ? 80 : 0));
         const h = { time: times, precipitation: times.map(() => 0), precipitation_probability: probs, cape: times.map(() => 0) } as unknown as StrictHourlyWeather;
         const out = generateAIPrediction({ ...current, time: '2026-09-19T01:00', is_day: 0 } as StrictCurrentWeather, daily, h, 0, 'ca', 3, null, 'C');
-        expect(out.tips).toContain(tr.tipUmbrella);
+        expect(out.text).toContain((tr.aiRainChance as string).trim());
     });
 });
 

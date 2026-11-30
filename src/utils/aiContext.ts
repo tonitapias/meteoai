@@ -106,7 +106,6 @@ interface AlertParams {
     windSpeed: number;
     windGusts: number;
     temp: number;
-    rainProb: number;
     isRaining: boolean;
     uvMax: number;
     isDay: number;
@@ -117,10 +116,12 @@ interface AlertParams {
     lightningNear: boolean;
 }
 
-const generateAlertsAndTips = (params: AlertParams, tr: TranslationMap) => {
-    const { code, windSpeed, windGusts, temp, rainProb, isRaining, uvMax, isDay, aqiValue, currentCape, precipSum, dustKind, lightningNear } = params;
-    const alerts: Alert[] = []; 
-    const tips: string[] = [];   
+// Només avisos, sense consells. Abans també donava xips de consells ("Agafa paraigua", "Beu aigua", "Abric gruixut",
+// "Gaudeix del dia"); des del 30/11/2026 el resum local no en dona cap, com la IA: amb avís (AMBER/RED), AIInsights hi
+// posa l'avís fix del perill (hazardTips.ts), que diu el perill i no què s'ha de fer.
+const generateAlerts = (params: AlertParams, tr: TranslationMap): Alert[] => {
+    const { code, windSpeed, windGusts, temp, uvMax, isDay, aqiValue, currentCape, precipSum, isRaining, dustKind, lightningNear } = params;
+    const alerts: Alert[] = [];
     const isSnow = (code >= 71 && code <= 77) || code === 85 || code === 86;
     const isFreezingPrecip = isFreezingPrecipCode(code);
     const isSleet = isSleetCode(code);
@@ -133,36 +134,25 @@ const generateAlertsAndTips = (params: AlertParams, tr: TranslationMap) => {
 
     if (windGusts > 50) {
         alerts.push({ type: tr.wind, msg: tr.alertWindHigh, level: 'warning' });
-        tips.push(tr.tipWindbreaker);
-    } else if (windSpeed > WIND.STRONG) { 
-        alerts.push({ type: tr.wind, msg: tr.alertWindHigh, level: 'warning' }); 
-        tips.push(tr.tipWindbreaker); 
+    } else if (windSpeed > WIND.STRONG) {
+        alerts.push({ type: tr.wind, msg: tr.alertWindHigh, level: 'warning' });
     } else if (windSpeed > WIND.EXTREME) {
         alerts.push({ type: tr.wind, msg: tr.alertWindExtreme, level: 'high' });
     }
-    
-    if (temp > TEMP.EXTREME_HEAT) { alerts.push({ type: tr.heat, msg: tr.alertHeatExtreme, level: 'high' }); tips.push(tr.tipHydration, tr.tipSunscreen); } 
-    else if (temp > 30) { alerts.push({ type: tr.heat, msg: tr.alertHeatHigh, level: 'warning' }); tips.push(tr.tipHydration); }
 
-    if (uvMax > ALERTS.UV_HIGH && isDay) { 
-        if(uvMax >= ALERTS.UV_EXTREME) alerts.push({ type: tr.sun, msg: tr.alertUV, level: 'high' }); 
-        tips.push(tr.tipSunscreen); 
-    }
+    if (temp > TEMP.EXTREME_HEAT) alerts.push({ type: tr.heat, msg: tr.alertHeatExtreme, level: 'high' });
+    else if (temp > 30) alerts.push({ type: tr.heat, msg: tr.alertHeatHigh, level: 'warning' });
+
+    if (uvMax >= ALERTS.UV_EXTREME && isDay) alerts.push({ type: tr.sun, msg: tr.alertUV, level: 'high' });
     // Avís d'aerosols (vegeu aerosolRules): quan n'hi ha, explica la CAUSA de la mala qualitat de l'aire
     // i substitueix l'avís genèric, perquè no surtin dos avisos pel mateix.
     if (dustKind === 'dust') alerts.push({ type: tr.aqi, msg: tr.alertDust, level: 'warning' });
     else if (dustKind === 'particles') alerts.push({ type: tr.aqi, msg: tr.alertParticles, level: 'warning' });
     else if (aqiValue > ALERTS.AQI_BAD) alerts.push({ type: tr.aqi, msg: tr.alertAir, level: 'warning' });
 
-    if (temp < TEMP.FREEZING) { alerts.push({ type: tr.cold, msg: tr.alertColdExtreme, level: 'high' }); tips.push(tr.tipCoat, tr.tipThermal); } 
-    else if (temp < TEMP.COLD) { tips.push(tr.tipCoat); if (temp < 5) tips.push(tr.tipLayers); } 
-    else if (temp >= TEMP.COLD && temp < 16) { tips.push(tr.tipLayers); }
+    if (temp < TEMP.FREEZING) alerts.push({ type: tr.cold, msg: tr.alertColdExtreme, level: 'high' });
 
-    if (rainProb > 40 || isRaining) tips.push(tr.tipUmbrella);
-    // Sense res a dir: "Gaudeix del dia" de dia i "Nit tranquil·la" de nit (abans sortia "Gaudeix del dia" a les 20:18).
-    if (tips.length === 0) tips.push(isDay ? tr.tipCalm : tr.tipCalmNight);
-
-    return { alerts, tips: [...new Set(tips)].slice(0, 4) };
+    return alerts;
 };
 
 /**
@@ -361,9 +351,9 @@ export const generateAIPrediction = (
         const precipSum = daily.precipitation_sum ? safeNum(daily.precipitation_sum[0]) : 0;
         const uvMax = daily.uv_index_max ? safeNum(daily.uv_index_max[0]) : 0;
 
-        const alertsAndTips = generateAlertsAndTips({
+        const alerts = generateAlerts({
             code, windSpeed, windGusts, temp: validTemp,
-            rainProb: futureRainProb, isRaining, uvMax,
+            isRaining, uvMax,
             isDay, aqiValue: safeNum(aqiValue), dustKind,
             currentCape, precipSum, lightningNear
         }, tr);
@@ -373,11 +363,11 @@ export const generateAIPrediction = (
 
         const finalString = summaryParts.filter(Boolean).join("").replace(/\s+/g, ' ');
 
-        return { 
-            text: finalString, 
-            tips: alertsAndTips.tips, 
+        return {
+            text: finalString,
+            tips: [],
             ...badge,
-            alerts: [...alertsList, ...alertsAndTips.alerts] 
+            alerts: [...alertsList, ...alerts]
         };
 
     } catch (error) {
