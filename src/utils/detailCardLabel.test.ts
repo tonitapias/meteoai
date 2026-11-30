@@ -38,6 +38,8 @@ describe('buildDetailCardLabel — amb dades', () => {
         // Cota = nivell de congelació − 300 m (calculateSnowLevel), en peus amb °F.
         expect(buildDetailCardLabel({ id: 'snowLevel', freezingLevel: 1800, unit: 'C' }, 'ca')).toBe('Cota de neu 1500 m · Detall');
         expect(buildDetailCardLabel({ id: 'snowLevel', freezingLevel: 1800, unit: 'F' }, 'en')).toBe('Snow level 4921 ft · Details');
+        // Inversió (terra glaçat, isoterma amunt): no es dona cota, com diu el giny.
+        expect(buildDetailCardLabel({ id: 'snowLevel', freezingLevel: 1420, unit: 'C', inversion: true }, 'ca')).toBe('Cota de neu: inversió · Detall');
     });
 
     it('lluna (el nom del dia) i sol (la pròxima sortida o posta)', () => {

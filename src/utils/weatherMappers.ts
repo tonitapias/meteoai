@@ -1,7 +1,7 @@
 // src/utils/weatherMappers.ts
 import { ExtendedWeatherData } from '../types/weatherLogicTypes';
 import { WeatherUnit } from '../utils/formatters';
-import { calculateSnowLevel } from './rules/winterRules';
+import { isSnowLevelInversion, resolveSnowLevel } from './rules/winterRules';
 import { REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 
 export const getComparisonVal = (data: unknown, key: string, i: number): number | null => {
@@ -41,6 +41,7 @@ export const generateHourlyChartData = (
     const isValid = (val: unknown): val is number => val !== null && val !== undefined && typeof val === 'number' && !Number.isNaN(val);
 
     let lastTemp = 0, lastWind = 0, lastPressure = 1013, lastHum = 50;
+    const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
     const hourlyDataSafe = weatherData.hourly as Record<string, unknown[]>;
 
     const getSmartVal = (key: string, idx: number, fallback: number, lastKnown: number): { value: number; source: SmartSource } => {
@@ -111,6 +112,11 @@ export const generateHourlyChartData = (
          flVal = getComparisonVal(weatherData.hourlyComparison.icon, 'freezing_level_height', realIndex);
       }
 
+      // Cota de neu amb el lloc i la temperatura de la MATEIXA hora (rules/winterRules.ts): amb el terra glaçat i la
+      // isoterma en altura (inversió) no es dona cota. La temperatura estimada (arrossegada d'una altra hora) no jutja.
+      const freezingLevel = isValid(flVal) ? flVal : null;
+      const snowTemp = tempResult.source === 'estimated' ? null : tempVal;
+
       const tempFinal = unit === 'F' ? Math.round((tempVal * 9/5) + 32) : tempVal;
       const appTempFinal = unit === 'F' ? Math.round((appTempVal * 9/5) + 32) : appTempVal;
 
@@ -137,7 +143,11 @@ export const generateHourlyChartData = (
         humidity: humidityVal,
         uv: uvVal,
         pressure: pressureVal,
-        snowLevel: calculateSnowLevel(flVal),
+        snowLevel: resolveSnowLevel(freezingLevel, elevation, snowTemp),
+        /** Isoterma 0 °C real del model (m), pot ser negativa (sota el terra). null si cap model en dona. */
+        freezingLevel,
+        /** A terra glaça i la isoterma és amunt: no es dona cota (snowLevel null), vegeu isSnowLevelInversion. */
+        snowInversion: isSnowLevelInversion(freezingLevel, elevation, snowTemp),
         isDay: isDayVal,
         code: codeVal
       };

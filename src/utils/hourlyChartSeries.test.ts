@@ -260,6 +260,27 @@ describe('buildHourlyChartSeries', () => {
             expect(comparison?.ecmwf[0].snowLevel).toBeNull();
             expect(comparison?.gfs[0].snowLevel).toBe(calculateSnowLevel(2000));
         });
+
+        it('amb el terra glaçat i la isoterma amunt (inversió) no es dona cota, a la línia i a cada model amb la seva temperatura', () => {
+            // Kíev (169 m), 1-12-2026 20 h: -7 °C a terra i isoterma d'ICON a 1.420 m. Abans: cota de 1.120 m.
+            const data = makeData(
+                calmClearNight({ temperature_2m: fillArr(-7), freezing_level_height: fillArr(1420) }),
+                { gfs: modelRows({ temperature_2m: 1, freezing_level_height: 1420 }) }
+            );
+            (data as unknown as { elevation: number }).elevation = 169;
+            const { primary, comparison } = buildHourlyChartSeries(data, idx, 'C');
+            expect(primary[0].snowLevel).toBeNull();
+            expect(primary[0].snowInversion).toBe(true);
+            // El model amb +1 °C a terra no té el terra glaçat: la seva cota es manté.
+            expect(comparison?.gfs[0].snowLevel).toBe(1120);
+            expect(comparison?.gfs[0].snowInversion).toBe(false);
+        });
+
+        it('la cota porta el nom del regional només a les hores en què la isoterma és seva', () => {
+            const hourly = calmClearNight({ regional_freezing_level_height: [1, 1, null, null, null, null] });
+            const { primary } = buildHourlyChartSeries(makeData(hourly), idx, 'C');
+            expect(primary.map(p => p.snowRegional)).toEqual([true, true, false, false, false, false]);
+        });
     });
 
     describe('coherència entre pantalles', () => {

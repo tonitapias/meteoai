@@ -42,7 +42,17 @@ export const resolveFreezingLevel = (
     elevation: number,
     rawTemp: number | null,
     comparison?: HourlyComparison
-): number => {
+): number => resolveModelFreezingLevel(hourly, idx, comparison) ?? elevation + ((rawTemp ?? 0) / 0.0065);
+
+/**
+ * Només les dues primeres opcions de resolveFreezingLevel: la isoterma d'un model de debò, o null. És la que es pot
+ * MOSTRAR; l'extrapolació des de la temperatura només serveix per decidir la icona (pot errar més d'1 km).
+ */
+export const resolveModelFreezingLevel = (
+    hourly: HourlySeries,
+    idx: number,
+    comparison?: HourlyComparison
+): number | null => {
     const own = extractValidArrayNum(hourly.freezing_level_height, idx);
     if (own !== null) return own;
 
@@ -50,8 +60,7 @@ export const resolveFreezingLevel = (
         const v = comparison?.[model]?.[idx]?.freezing_level_height;
         if (typeof v === 'number' && !isNaN(v)) return v;
     }
-
-    return elevation + ((rawTemp ?? 0) / 0.0065);
+    return null;
 };
 
 /**

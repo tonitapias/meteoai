@@ -63,6 +63,8 @@ export interface DetailWidgetsGridProps {
   lang: Language;
   unit: WeatherUnit;
   freezingLevel: number | null;
+  /** Inversió ara (calculations.currentSnowInversion): a terra glaça i la isoterma és amunt, no es dona cota. */
+  snowInversion?: boolean;
   // calculations.chartDataFull (comença a l'hora actual): l'evolució de 48 h del giny de cota de neu,
   // la mateixa sèrie que llegeix SnowLevelModal.
   chartDataFull?: ChartDataPoint[];
@@ -85,7 +87,7 @@ export interface DetailWidgetsGridProps {
   className?: string;
 }
 
-export default function DetailWidgetsGrid({ weatherData, aqiData, lang, unit, freezingLevel, chartDataFull, onShowStormModal, onShowAqiModal, onShowUvModal, onShowPressureModal, onShowComfortModal, onShowVisibilityModal, onShowCloudLayersModal, onShowSnowLevelModal, onShowWindModal, onShowTemperatureModal, effectiveCode = null, ids = ALL_DETAIL_WIDGETS, className = DEFAULT_GRID_CLASS }: DetailWidgetsGridProps) {
+export default function DetailWidgetsGrid({ weatherData, aqiData, lang, unit, freezingLevel, snowInversion = false, chartDataFull, onShowStormModal, onShowAqiModal, onShowUvModal, onShowPressureModal, onShowComfortModal, onShowVisibilityModal, onShowCloudLayersModal, onShowSnowLevelModal, onShowWindModal, onShowTemperatureModal, effectiveCode = null, ids = ALL_DETAIL_WIDGETS, className = DEFAULT_GRID_CLASS }: DetailWidgetsGridProps) {
   const { current, hourly } = weatherData;
 
   const showSnowWidget = typeof freezingLevel === 'number' && freezingLevel < WEATHER_THRESHOLDS.DEFAULTS.MAX_DISPLAY_SNOW_LEVEL;
@@ -216,9 +218,10 @@ export default function DetailWidgetsGrid({ weatherData, aqiData, lang, unit, fr
       case 'snowLevel':
         if (!showSnowWidget || freezingLevel === null) return null;
         return (
-          <WidgetCard key={id} fullRow onClick={onShowSnowLevelModal} label={cardLabel({ id, freezingLevel, unit })}>
+          <WidgetCard key={id} fullRow onClick={onShowSnowLevelModal} label={cardLabel({ id, freezingLevel, unit, inversion: snowInversion })}>
               <SnowLevelWidget
                   freezingLevel={freezingLevel}
+                  snowInversion={snowInversion}
                   chartData={chartDataFull}
                   elevation={typeof weatherData.elevation === 'number' ? weatherData.elevation : null}
                   unit={unit}

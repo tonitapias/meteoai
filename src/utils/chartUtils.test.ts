@@ -81,6 +81,14 @@ describe('Chart Logic Engine (chartUtils)', () => {
             expect(axis.max).toBeGreaterThanOrEqual(4530);
         });
 
+        it('la cota amb totes les hores a 0 m no fa un eix amb valors negatius', () => {
+            // Kíev, 30-11-2026: tota la columna sota 0 °C → cota 0 m a totes les hores. Abans: -1, -0,5, 0, 0,5, 1.
+            const axis = calculateAxis([0, 0, 0], 'snowLevel');
+            expect(axis.min).toBe(0);
+            expect(axis.ticks.every(t => t >= 0)).toBe(true);
+            expect(axis.max).toBeGreaterThanOrEqual(200);
+        });
+
         it('sense valors, un eix per defecte en lloc de petar', () => {
             expect(calculateAxis([], 'temp').ticks.length).toBeGreaterThan(1);
             expect(calculateAxis([Number.NaN], 'wind').ticks.length).toBeGreaterThan(1);

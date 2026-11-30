@@ -31,6 +31,23 @@ describe('buildSnowLevelWindow', () => {
 });
 
 describe('SnowLevelWidget', () => {
+    it('amb la isoterma sota el terra diu "sota el terra", no una xifra negativa ni inventada', () => {
+        // Kíev (169 m), 30-11-2026: ICON dona -120 m. Abans el giny deia "0 °C · 300 m".
+        render(<SnowLevelWidget freezingLevel={-120} chartData={hours([0, 0, 0])} elevation={169} unit="C" lang="ca" />);
+        expect(screen.getByText('0 °C · Sota el terra')).toBeTruthy();
+        expect(screen.getByText('0')).toBeTruthy();
+    });
+
+    it('amb inversió no dona cap cota: ho diu i ensenya la isoterma real', () => {
+        render(<SnowLevelWidget freezingLevel={1610} snowInversion chartData={hours([null, null, null])} elevation={83} unit="C" lang="ca" />);
+        expect(screen.getByText('Inversió')).toBeTruthy();
+        expect(screen.getByText('A terra fa 0 °C o menys i més amunt fa més calor: la cota de neu no es pot calcular')).toBeTruthy();
+        // El perill que diuen les observacions (62 % de pluja gelant a les hores d'inversió), sense cap consell.
+        expect(screen.getByText('Si hi precipita, sovint és pluja que es glaça en tocar terra')).toBeTruthy();
+        expect(screen.getByText('0 °C · 1610 m')).toBeTruthy();
+        expect(screen.queryByText('1310')).toBeNull();
+    });
+
     it('ensenya la cota d\'ara (isoterma − 300 m), la isoterma i la mínima de 48 h amb quan arriba', () => {
         render(<SnowLevelWidget freezingLevel={2040} chartData={hours(DIP)} elevation={1608} unit="C" lang="ca" />);
         expect(screen.getByText('1740')).toBeTruthy();

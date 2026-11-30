@@ -8,6 +8,8 @@ export const SNOW_LEVEL_WINDOW_HOURS = 48;
 export interface SnowLevelWindowEntry {
   timeStr: string;
   snowLevel: number | null;
+  /** Hora amb inversió (terra glaçat i isoterma amunt): no es dona cota i snowLevel és null. */
+  inversion: boolean;
 }
 
 export interface SnowLevelWindow {
@@ -17,7 +19,7 @@ export interface SnowLevelWindow {
   max: number | null;
 }
 
-type SnowLevelSource = ReadonlyArray<{ time?: unknown; snowLevel?: unknown }>;
+type SnowLevelSource = ReadonlyArray<{ time?: unknown; snowLevel?: unknown; snowInversion?: unknown }>;
 
 export function buildSnowLevelWindow(source: SnowLevelSource | null | undefined, hours: number = SNOW_LEVEL_WINDOW_HOURS): SnowLevelWindow {
   if (!Array.isArray(source) || source.length === 0) return { entries: [], min: null, max: null };
@@ -25,6 +27,7 @@ export function buildSnowLevelWindow(source: SnowLevelSource | null | undefined,
   const entries = source.slice(0, hours).map(e => ({
     timeStr: typeof e?.time === 'string' ? e.time : '',
     snowLevel: typeof e?.snowLevel === 'number' && !isNaN(e.snowLevel) ? e.snowLevel : null,
+    inversion: e?.snowInversion === true,
   }));
 
   let min: SnowLevelWindow['min'] = null;

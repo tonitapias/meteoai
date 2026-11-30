@@ -15,11 +15,18 @@ import { WEATHER_THRESHOLDS } from '../constants/weatherConfig';
 import { classifyShear, getBulkShearKmh, type ShearClass } from '../utils/rules/shearRules';
 import { niceTicks } from '../utils/chartTicks';
 import { ChartGridLines, ChartTickLabels } from './widgets/ChartTicks';
+import { isFreezingLevelBelowGround } from '../utils/rules/winterRules';
+import { getSnowLevelText } from '../utils/snowLevelText';
 
 const { CAPE, ALERTS } = WEATHER_THRESHOLDS;
 
 interface StormModalProps {
   weatherData: ExtendedWeatherData;
+  /**
+   * Isoterma 0 °C d'ara, la mateixa que el giny i el modal de cota (calculations.currentFreezingLevel). Sense ella,
+   * la de la sèrie horària d'aquesta hora.
+   */
+  freezingLevel?: number | null;
   onClose: () => void;
   lang?: Language;
 }
@@ -102,7 +109,7 @@ const SHEAR_STYLE: Record<ShearClass, { color: string; key: 'shearWeak' | 'shear
 // Geometria del gràfic (mateix viewBox que la trajectòria solar, per coherència visual)
 const CHART_W = 400, CHART_H = 160, TOP_Y = 12, BOTTOM_Y = 140, PRECIP_STRIP_H = 18;
 
-export default function StormModal({ weatherData, onClose, lang = 'ca' }: StormModalProps) {
+export default function StormModal({ weatherData, freezingLevel, onClose, lang = 'ca' }: StormModalProps) {
   const safeLang: Language = T[lang] ? lang : 'ca';
   const t = T[safeLang];
 
@@ -142,7 +149,14 @@ export default function StormModal({ weatherData, onClose, lang = 'ca' }: StormM
   const N = windowEntries.length;
 
   const currentCape = N > 0 ? windowEntries[0].cape : null;
-  const currentFreezingLevel = N > 0 ? windowEntries[0].freezingLevel : null;
+  const currentFreezingLevel = freezingLevel !== undefined ? freezingLevel : (N > 0 ? windowEntries[0].freezingLevel : null);
+  // ICON dona la isoterma negativa quan tota la columna és sota 0 °C: es diu "sota el terra", no "-120 m".
+  const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
+  const freezingText = currentFreezingLevel === null
+    ? '--'
+    : isFreezingLevelBelowGround(currentFreezingLevel, elevation)
+      ? getSnowLevelText(safeLang).belowGround.toLowerCase()
+      : `${Math.round(currentFreezingLevel)} m`;
   const currentShear = N > 0 ? windowEntries[0].shear : null;
   const severity = getSeverity(currentCape, t);
 
@@ -320,7 +334,7 @@ export default function StormModal({ weatherData, onClose, lang = 'ca' }: StormM
                 <div className="flex items-center gap-2 mt-1 px-3 py-1.5 rounded-lg bg-black/40 border border-white/5">
                   <Thermometer className="w-3.5 h-3.5 text-sky-300" />
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.freezingLevel}</span>
-                  <span className="text-xs font-mono font-bold text-sky-200">{currentFreezingLevel !== null ? `${Math.round(currentFreezingLevel)} m` : '--'}</span>
+                  <span className="text-xs font-mono font-bold text-sky-200">{freezingText}</span>
                 </div>
               </div>
             </div>

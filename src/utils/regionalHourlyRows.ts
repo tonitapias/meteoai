@@ -3,7 +3,8 @@
 // RegionalModelModal.tsx com a funció pura perquè es pugui testar que la icona de
 // cada fila coincideix amb la de la resta de l'app (vegeu hourlyWeatherCode.ts).
 import type { ExtendedWeatherData, StrictCurrentWeather } from '../types/weatherLogicTypes';
-import { getHourlyWeatherCode, getHourlyEffectiveCloudCover, resolveFreezingLevel, resolveIsDay, type HourlySeries } from './hourlyWeatherCode';
+import { getHourlyWeatherCode, getHourlyEffectiveCloudCover, resolveModelFreezingLevel, resolveIsDay, type HourlySeries } from './hourlyWeatherCode';
+import { isFreezingLevelBelowGround, isSnowLevelInversion } from './rules/winterRules';
 import { getInversionCorrectedTemp } from './rules/temperatureCorrections';
 import { calculateEffectiveCloudCover } from './rules/cloudRules';
 import { extractValidArrayNum, getSafeArrayNum, getSafeMonthFromIso } from './weatherMath';
@@ -19,7 +20,15 @@ export interface RegionalHourlyRow {
     gust: number;
     windDir: number;
     cape: number;
-    freezingLevel: number;
+    /**
+     * Isoterma 0 °C d'un model de debò, o null si cap no en dona (abans s'hi mostrava l'extrapolació des de la
+     * temperatura, que pot errar més d'1 km, com si fos una dada).
+     */
+    freezingLevel: number | null;
+    /** La isoterma queda sota el terra (ICON la dona negativa quan tota la columna és sota 0 °C). */
+    freezingBelowGround: boolean;
+    /** A terra glaça i la isoterma és amunt: capa càlida en altura (rules/winterRules.ts::isSnowLevelInversion). */
+    freezingInversion: boolean;
     isDay: boolean;
     cloudCover: number;
     /** % de núvols de la mateixa sèrie que decideix la icona (vegeu getHourlyEffectiveCloudCover). */
@@ -119,6 +128,7 @@ export const buildRegionalHourlyRows = ({
             latitude
         );
 
+        const freezingLevel = resolveModelFreezingLevel(iconSeries, iconIdx, baseData?.hourlyComparison);
         rows.push({
             time: timeStr,
             hour,
@@ -132,7 +142,9 @@ export const buildRegionalHourlyRows = ({
             gust: Math.max(wind, gust),
             windDir: getSafeArrayNum(hourly.wind_direction_10m, i, 0),
             cape: getSafeArrayNum(hourly.cape, i, 0),
-            freezingLevel: resolveFreezingLevel(iconSeries, iconIdx, iconElevation, tempActual, baseData?.hourlyComparison),
+            freezingLevel,
+            freezingBelowGround: isFreezingLevelBelowGround(freezingLevel, iconElevation),
+            freezingInversion: isSnowLevelInversion(freezingLevel, iconElevation, tempActual),
             isDay,
             cloudCover: calculateEffectiveCloudCover(low, mid, high),
             iconCloudCover: getHourlyEffectiveCloudCover(iconSeries, iconIdx)

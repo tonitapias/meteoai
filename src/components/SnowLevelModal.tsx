@@ -6,6 +6,7 @@
 // Aquesta cadena ja viu a calculations.chartDataFull (useChartData.ts) — reutilitzar-la, en
 // lloc de rellegir hourly.freezing_level_height cru (com fa StormModal per al seu propi
 // "nivell de congelació" SENSE buffer), és l'única manera de no desincronitzar-se del giny.
+// Amb inversió (a terra glaça i la isoterma és amunt) no es dona cota: es diu, i aquelles hores queden com un forat.
 import { useState, useRef, useMemo, memo } from 'react';
 import { X, Mountain, Snowflake, Thermometer, CloudOff } from 'lucide-react';
 import { Language } from '../translations';
@@ -16,12 +17,18 @@ import { StatCard } from './AstroStatCard';
 import { useAstroModalShell } from '../hooks/useAstroModalShell';
 import type { ChartDataPoint } from './ForecastSection';
 import { buildSnowLevelWindow, SNOW_LEVEL_WINDOW_HOURS } from '../utils/snowLevelWindow';
+import { calculateSnowLevel, isFreezingLevelBelowGround } from '../utils/rules/winterRules';
+import { getSnowLevelText } from '../utils/snowLevelText';
 
 interface SnowLevelModalProps {
   // Mateixa font que SnowLevelWidget al dashboard (calculations.currentFreezingLevel) —
   // no recalculem a partir de weatherData perquè no hi ha una segona font "en viu" real
   // (freezing_level_height mai arriba al bloc `current` d'Open-Meteo).
   freezingLevel: number | null;
+  /** Inversió ara (calculations.currentSnowInversion), el mateix que el giny. */
+  snowInversion?: boolean;
+  /** Altitud del lloc (m): per dir "sota el terra" quan la isoterma hi queda per sota. */
+  elevation?: number | null;
   chartDataFull: ChartDataPoint[];
   unit: WeatherUnit;
   onClose: () => void;
@@ -29,7 +36,6 @@ interface SnowLevelModalProps {
 }
 
 const WINDOW_HOURS = SNOW_LEVEL_WINDOW_HOURS;
-const SNOW_BUFFER_M = 300;
 
 const T: Record<Language, Record<string, string>> = {
   ca: {
@@ -67,9 +73,10 @@ const STROKE = '#38bdf8';
 const SHEET_GRADIENT = 'from-sky-950/20 to-black/90';
 const SHEET_VARS = astroSheetVars(SHEET_GRADIENT);
 
-export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onClose, lang = 'ca' }: SnowLevelModalProps) {
+export default function SnowLevelModal({ freezingLevel, snowInversion = false, elevation = null, chartDataFull, unit, onClose, lang = 'ca' }: SnowLevelModalProps) {
   const safeLang: Language = T[lang] ? lang : 'ca';
   const t = T[safeLang];
+  const snowText = getSnowLevelText(safeLang);
 
   // Focus dins el diàleg, Tab que no en surt i fons inert (auditoria d'UX, segona volta, M7).
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -93,9 +100,12 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
   // Prioritzem freezingLevel (mateixa font que el giny) per al valor "ara" — coincideix amb
   // windowEntries[0].snowLevel en el cas normal, però és l'única font realment garantida
   // idèntica al giny en tots els casos (vegeu la capçalera del fitxer).
-  const currentSnowLevel = typeof freezingLevel === 'number'
-    ? Math.max(0, freezingLevel - SNOW_BUFFER_M)
-    : (N > 0 ? windowEntries[0].snowLevel : null);
+  const currentSnowLevel = snowInversion
+    ? null
+    : typeof freezingLevel === 'number'
+      ? calculateSnowLevel(freezingLevel)
+      : (N > 0 ? windowEntries[0].snowLevel : null);
+  const freezingBelowGround = isFreezingLevelBelowGround(freezingLevel, typeof elevation === 'number' ? elevation : 0);
 
   // --- Scrub horitzontal (mateix patró RAF que la resta de modals experts) ---
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
@@ -139,6 +149,7 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
   const activeEntry = N > 0 ? windowEntries[activeIndex] : null;
   const isScrubbing = scrubIndex !== null && scrubIndex !== 0;
   const displaySnowLevel = isScrubbing ? activeEntry?.snowLevel ?? null : currentSnowLevel;
+  const displayInversion = isScrubbing ? activeEntry?.inversion === true : snowInversion;
 
   // --- Geometria del gràfic: sense "zero" absolut, escalem al rang real de dades ---
   const yBounds = useMemo(() => {
@@ -156,21 +167,59 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
   const pctX = (i: number) => (idxToX(i) / CHART_W) * 100;
   const pctY = (v: number) => (levelToY(v) / CHART_H) * 100;
 
+  // Trams continus: una hora sense cota (sense dada o amb inversió) talla la línia i l'àrea. Abans la línia s'hi
+  // estirava per sobre i l'àrea hi baixava fins a terra, com si la cota hagués caigut de cop.
+  const segments = useMemo(() => {
+    const out: { i: number; v: number }[][] = [];
+    let run: { i: number; v: number }[] = [];
+    windowEntries.forEach((e, i) => {
+      if (e.snowLevel === null) {
+        if (run.length) out.push(run);
+        run = [];
+        return;
+      }
+      run.push({ i, v: e.snowLevel });
+    });
+    if (run.length) out.push(run);
+    return out;
+  }, [windowEntries]);
+
   const linePath = useMemo(() => {
     if (N === 0) return '';
-    return windowEntries
-      .map((e, i) => (e.snowLevel !== null ? `${i === 0 ? 'M' : 'L'} ${idxToX(i)} ${levelToY(e.snowLevel)}` : null))
-      .filter((s): s is string => s !== null)
+    return segments
+      .map(seg => seg.map((p, k) => `${k === 0 ? 'M' : 'L'} ${idxToX(p.i)} ${levelToY(p.v)}`).join(' '))
       .join(' ');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowEntries, yBounds, N]);
+  }, [segments, yBounds, N]);
 
   const areaPath = useMemo(() => {
     if (N === 0) return '';
-    const pts = windowEntries.map((e, i) => `${idxToX(i)},${levelToY(e.snowLevel ?? yBounds.min)}`);
-    return `M 0,${BOTTOM_Y} L ${pts.join(' L ')} L ${CHART_W},${BOTTOM_Y} Z`;
+    return segments
+      .filter(seg => seg.length > 1)
+      .map(seg => {
+        const pts = seg.map(p => `${idxToX(p.i)},${levelToY(p.v)}`);
+        return `M ${idxToX(seg[0].i)},${BOTTOM_Y} L ${pts.join(' L ')} L ${idxToX(seg[seg.length - 1].i)},${BOTTOM_Y} Z`;
+      })
+      .join(' ');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowEntries, yBounds, N]);
+  }, [segments, yBounds, N]);
+
+  // Hores d'inversió (sense cota): franja ambre, com al giny, perquè el forat de la línia no sembli una dada que falta.
+  const inversionBands = useMemo(() => {
+    const out: { x0: number; x1: number }[] = [];
+    if (N < 2) return out;
+    const half = CHART_W / (N - 1) / 2;
+    windowEntries.forEach((e, i) => {
+      if (!e.inversion) return;
+      const x0 = Math.max(0, idxToX(i) - half);
+      const x1 = Math.min(CHART_W, idxToX(i) + half);
+      const last = out[out.length - 1];
+      if (last && i > 0 && windowEntries[i - 1].inversion) last.x1 = x1;
+      else out.push({ x0, x1 });
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [windowEntries, N]);
 
   const dayMarkers = useMemo(() => {
     const marks: { i: number; label: string }[] = [];
@@ -228,6 +277,14 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
 
             {/* HEROI: cota de neu actual */}
             <div className="relative rounded-2xl border border-white/5 astro-card-fill p-5 flex flex-col sm:flex-row items-center gap-6">
+              {snowInversion ? (
+                <div className="flex flex-col items-center sm:items-start gap-1 text-center sm:text-left max-w-xs">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.levelNow}</span>
+                  <span className="text-4xl sm:text-5xl font-black tracking-tighter leading-none text-white">{snowText.inversion}</span>
+                  <span className="text-xs font-bold leading-snug text-sky-200 mt-1">{snowText.inversionHint}</span>
+                  <span className="text-xs font-bold leading-snug text-amber-200/90">{snowText.inversionPrecip}</span>
+                </div>
+              ) : (
               <div className="flex flex-col items-center sm:items-start gap-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.levelNow}</span>
                 <span className="text-5xl sm:text-6xl font-black tracking-tighter tabular-nums leading-none text-white">
@@ -235,11 +292,12 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
                 </span>
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{unitLabel}</span>
               </div>
+              )}
               {typeof freezingLevel === 'number' && (
                 <div className="flex flex-col items-center sm:items-start gap-2 flex-1">
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-500/20 bg-black/40 w-fit">
                     <Thermometer className="w-3.5 h-3.5 text-sky-300" />
-                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {toDisplay(freezingLevel)} {unitLabel.toLowerCase()}</span>
+                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {freezingBelowGround ? snowText.belowGround.toLowerCase() : `${toDisplay(freezingLevel)} ${unitLabel.toLowerCase()}`}</span>
                   </div>
                 </div>
               )}
@@ -270,7 +328,7 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
                 {activeEntry ? (
                   <span className="text-[11px] font-mono font-bold text-slate-200">
                     {isScrubbing ? activeEntry.timeStr.slice(11, 16) : t.now}
-                    {' · '}{displaySnowLevel !== null ? `${toDisplay(displaySnowLevel)} ${unitLabel.toLowerCase()}` : '--'}
+                    {' · '}{displayInversion ? snowText.inversion.toLowerCase() : displaySnowLevel !== null ? `${toDisplay(displaySnowLevel)} ${unitLabel.toLowerCase()}` : '--'}
                   </span>
                 ) : (
                   <span className="text-[10px] text-slate-600 italic">{t.scrubHint}</span>
@@ -297,13 +355,16 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
                   aria-valuemin={0}
                   aria-valuemax={N - 1}
                   aria-valuenow={activeIndex}
-                  aria-valuetext={activeEntry ? `${activeEntry.timeStr.slice(11, 16)} · ${activeEntry.snowLevel ?? '--'} m` : undefined}
+                  aria-valuetext={activeEntry ? `${activeEntry.timeStr.slice(11, 16)} · ${activeEntry.inversion ? snowText.inversion.toLowerCase() : activeEntry.snowLevel !== null ? `${activeEntry.snowLevel} m` : '--'}` : undefined}
                   onKeyDown={handleKeyDown}
                 >
                   {dayMarkers.map(m => (
                     <line key={m.i} x1={idxToX(m.i)} y1={TOP_Y} x2={idxToX(m.i)} y2={BOTTOM_Y} stroke="#475569" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="1 3" vectorEffect="non-scaling-stroke" />
                   ))}
 
+                  {inversionBands.map(b => (
+                    <rect key={b.x0} x={b.x0} y={TOP_Y} width={b.x1 - b.x0} height={BOTTOM_Y - TOP_Y} fill="#fbbf24" fillOpacity="0.09" />
+                  ))}
                   {areaPath && <path d={areaPath} fill={STROKE} fillOpacity="0.12" />}
                   {linePath && <path d={linePath} fill="none" stroke={STROKE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.95" vectorEffect="non-scaling-stroke" />}
 
@@ -329,6 +390,12 @@ export default function SnowLevelModal({ freezingLevel, chartDataFull, unit, onC
                   )}
                 </div>
               </div>
+              {inversionBands.length > 0 && (
+                <div className="flex items-center gap-2 mt-2 text-[11px] font-bold text-slate-300">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-300/40 border border-amber-300/50 shrink-0" aria-hidden="true" />
+                  <span><span className="text-amber-300">{snowText.inversion}</span> · {snowText.inversionHint}</span>
+                </div>
+              )}
             </div>
 
             {/* TARGETES D'ESTADÍSTIQUES */}

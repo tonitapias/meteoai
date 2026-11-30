@@ -107,3 +107,38 @@ export const calculateSnowLevel = (freezingLevel: unknown): number | null => {
     if (typeof freezingLevel !== 'number' || isNaN(freezingLevel)) return null;
     return Math.max(0, freezingLevel - SNOW.FREEZING_BUFFER);
 };
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * La isoterma 0 °C del model queda per sota del terra del lloc: per sobre del terra no hi ha cap capa a més de 0 °C.
+ * ICON ho publica així, extrapolant la isoterma sota terra (-250 m a Kíev, a 169 m, el 30-11-2026); GFS hi posa 0 m.
+ * Aquest número no és cap altitud on faci 0 °C: es mostra com "sota el terra", no com a xifra.
+ */
+export const isFreezingLevelBelowGround = (freezingLevel: unknown, elevation: number): boolean =>
+    isFiniteNumber(freezingLevel) && freezingLevel < elevation;
+
+/**
+ * Inversió amb capa càlida en altura: a terra glaça (temperatura a 2 m <= 0 °C) però la isoterma del model és prou
+ * amunt perquè la cota (isoterma − FREEZING_BUFFER) quedi per SOBRE del lloc. Passa quan l'aire fred queda atrapat a
+ * baix i per sobre hi entra aire més temperat (Bucarest, 2/3-12-2026: -7 °C a terra, +2 a +3 °C cap als 600-900 m,
+ * isoterma a 1.610 m; Kíev, el mateix dia, -7 °C i isoterma a 1.420 m). Open-Meteo dona la isoterma més ALTA, el sostre
+ * d'aquesta capa, i la regla de la cota (que suposa que la temperatura baixa amb l'altura) donava 1.100-1.500 m amb el
+ * terra glaçat: una cota que deia "pluja aquí" on, si precipita, arriba glaçat (neu, grànuls de gel o pluja gelant).
+ * Que hi hagi cota o no depèn de com sigui de càlida i gruixuda la capa: si fon la neu, per sota cau líquida i es glaça
+ * en tocar terra; si gairebé no passa de 0 °C, la neu arriba a terra (Minsk, 30-11-2026: +0,4 °C a 750 m). Amb només la
+ * isoterma més alta i la temperatura a terra no es pot saber, així que no es dona cap xifra i es diu que no es pot
+ * calcular (snowLevelText.ts). La isoterma sí que és real i es mostra.
+ * Si la cota queda per sota del lloc, la xifra no contradiu el terra glaçat i es manté.
+ */
+export const isSnowLevelInversion = (freezingLevel: unknown, elevation: number, temp2m: unknown): boolean =>
+    isFiniteNumber(freezingLevel) && isFiniteNumber(temp2m)
+    && temp2m <= 0
+    && freezingLevel - SNOW.FREEZING_BUFFER > elevation;
+
+/**
+ * Cota de neu d'una hora tenint en compte el lloc: la de calculateSnowLevel, o null si no hi ha isoterma o si hi ha
+ * inversió (isSnowLevelInversion). `temp2m` és la temperatura CRUA del model a 2 m (en °C), de la mateixa hora.
+ */
+export const resolveSnowLevel = (freezingLevel: unknown, elevation: number, temp2m: unknown): number | null =>
+    isSnowLevelInversion(freezingLevel, elevation, temp2m) ? null : calculateSnowLevel(freezingLevel);

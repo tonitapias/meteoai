@@ -55,7 +55,7 @@ export function useWeatherCalculations(weatherData: ExtendedWeatherData | null, 
   const { chartData24h, chartDataFull, chartSeries } = useChartData(weatherData, currentHourlyIndex, unit);
 
   const {
-    minutelyPreciseData, currentRainProbability, currentFreezingLevel, effectiveWeatherCode, effectiveCloudCover,
+    minutelyPreciseData, currentRainProbability, currentFreezingLevel, currentSnowInversion, effectiveWeatherCode, effectiveCloudCover,
     currentCape, weeklyExtremes, currentDewPoint, reliability, barometricTrend
   } = useCurrentConditions(weatherData, shiftedNow, currentHourlyIndex, chartData24h);
 
@@ -81,6 +81,7 @@ export function useWeatherCalculations(weatherData: ExtendedWeatherData | null, 
     minutelyPreciseData,
     currentRainProbability,
     currentFreezingLevel,
+    currentSnowInversion,
     effectiveWeatherCode,
     effectiveCloudCover,
     barometricTrend,
@@ -94,7 +95,7 @@ export function useWeatherCalculations(weatherData: ExtendedWeatherData | null, 
     daySky,
     weeklyExtremes
   }), [
-    shiftedNow, minutelyPreciseData, currentRainProbability, currentFreezingLevel, effectiveWeatherCode,
+    shiftedNow, minutelyPreciseData, currentRainProbability, currentFreezingLevel, currentSnowInversion, effectiveWeatherCode,
     effectiveCloudCover, barometricTrend, currentCape, currentDewPoint, reliability, chartData24h, chartDataFull,
     chartSeries, dayHourCodes, daySky, weeklyExtremes
   ]);

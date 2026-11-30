@@ -176,7 +176,12 @@ export type SnowLevelDisplay =
     /** Tota la finestra té la cota per sobre del límit de visualització: no hi ha neu prevista. */
     | 'above-cap'
     /** Cap hora amb cota (cap model en publica). */
-    | 'no-data';
+    | 'no-data'
+    /**
+     * Cap hora amb cota perquè a terra glaça i la isoterma és amunt (inversió, rules/winterRules.ts): no es dona cota
+     * de neu, i cal dir-ho en lloc de "cap model la publica".
+     */
+    | 'inversion';
 
 /**
  * Si val la pena dibuixar el gràfic de la cota de neu. A l'estiu la cota és a 4.500 m tota la finestra: una
@@ -187,7 +192,7 @@ export const classifySnowLevel = (primary: HourlyChartPoint[], cap: number): Sno
     const levels = primary
         .map(p => p.snowLevel)
         .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
-    if (levels.length === 0) return 'no-data';
+    if (levels.length === 0) return primary.some(p => p.snowInversion === true) ? 'inversion' : 'no-data';
     return levels.every(v => v > cap) ? 'above-cap' : 'chart';
 };
 

@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { ExtendedWeatherData, StrictHourlyWeather, StrictCurrentWeather } from '../types/weatherLogicTypes';
 import { HourlyDataSchema, CurrentDataSchema } from '../schemas/weatherSchema';
-import { buildModelSuffixRegex, REGIONAL_TEMP_FLAG_KEY, type RegionalModel } from '../constants/regionalModels';
+import { buildModelSuffixRegex, REGIONAL_FREEZING_FLAG_KEY, REGIONAL_TEMP_FLAG_KEY, type RegionalModel } from '../constants/regionalModels';
 import { MEASURABLE_RAIN_MM, rainProbabilityWithModelEvidence } from './rainEvidence';
 
 // --- 1. SCHEMAS & TIPUS INTERNS (Idèntic a l'original per seguretat) ---
@@ -153,6 +153,10 @@ const injectHourly = (target: ExtendedWeatherData, source: CleanedSource, master
                             if (!tH[field]) tH[field] = new Array(masterTimeLength).fill(null);
                             tH[field][globalIndex] = val;
                             if (field === 'precipitation') result.regionalPrecipDates.add(date);
+                            if (field === 'freezing_level_height') {
+                                if (!tH[REGIONAL_FREEZING_FLAG_KEY]) tH[REGIONAL_FREEZING_FLAG_KEY] = new Array(masterTimeLength).fill(null);
+                                tH[REGIONAL_FREEZING_FLAG_KEY][globalIndex] = 1;
+                            }
                         }
                 }
             });
