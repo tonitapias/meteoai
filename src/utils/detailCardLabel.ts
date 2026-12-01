@@ -14,7 +14,7 @@ import { formatVisibilityKm, type VisibilityBound } from './visibilityDisplay';
 import { effectiveCloudCoverNow } from './cloudCoverLevel';
 import { getMoonPhaseName, getNamedMoonPhase } from './lunarPhases';
 import { calculateSnowLevel } from './rules/winterRules';
-import { getSnowLevelText } from './snowLevelText';
+import { getSnowLevelText, isSnowAtAnyLevel } from './snowLevelText';
 import type { NextSunEvent } from './solar/nextSunEvent';
 
 /** El valor de cada giny, el mateix que rep el giny (DetailWidgetsGrid els passa tots dos de la mateixa variable). */
@@ -106,6 +106,7 @@ const withValue = (input: DetailCardInput, lang: Language): string | null => {
       if (input.inversion && isNum(input.freezingLevel)) return `${name}: ${getSnowLevelText(lang).inversion.toLowerCase()}`;
       const snow = calculateSnowLevel(input.freezingLevel);
       if (snow === null) return null;
+      if (isSnowAtAnyLevel(snow)) return `${name}: ${getSnowLevelText(lang).anyLevel.toLowerCase()}`;
       return input.unit === 'F' ? `${name} ${Math.round(snow * 3.28084)} ft` : `${name} ${Math.round(snow)} m`;
     }
   }

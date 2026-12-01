@@ -192,7 +192,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
       totalSnowCm >= 0.05 ? { value: totalSnowCm, unit: 'cm' } : null
   ].filter((p): p is { value: number; unit: string } => p !== null);
   // La isoterma 0 ha de gestionar bé el null si no hi ha dades
-  // La fila amb la isoterma més baixa (només les que en tenen de debò). Si queda sota el terra es diu així, no "-250 m".
+  // La fila amb la isoterma més baixa (només les que en tenen de debò). Si queda per sota del terreny es diu "en superfície", no "-250 m".
   const minIsoRow = useMemo(() => hourlyRows.reduce<typeof hourlyRows[number] | null>(
       (lowest, row) => row.freezingLevel !== null && (lowest === null || row.freezingLevel < (lowest.freezingLevel as number)) ? row : lowest,
       null
@@ -202,7 +202,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
   // la xifra és real (el sostre de la capa càlida) i va marcada.
   const isoValue = (row: typeof hourlyRows[number]) => row.freezingLevel === null
       ? '--'
-      : row.freezingBelowGround ? snowText.belowGroundShort : String(Math.round(row.freezingLevel));
+      : row.freezingBelowGround ? snowText.surfaceShort : String(Math.round(row.freezingLevel));
   const inversionTitle = `${snowText.inversionHint}. ${snowText.inversionPrecip}.`;
 
   const getGustColor = (gust: number) => {
@@ -351,7 +351,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
                             </div>
                             {minIsoRow?.freezingBelowGround ? (
                                 <div className="text-base sm:text-lg md:text-xl font-black text-slate-200 tracking-tight leading-tight">
-                                    {snowText.belowGround}
+                                    {snowText.surface}
                                 </div>
                             ) : (
                             <div className="text-xl sm:text-2xl md:text-3xl font-black text-slate-200 tracking-tighter">

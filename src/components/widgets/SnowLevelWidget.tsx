@@ -6,7 +6,7 @@ import { getTrans } from './widgetHelpers';
 import { Language } from '../../translations';
 import { buildSnowLevelWindow } from '../../utils/snowLevelWindow';
 import { calculateSnowLevel, isFreezingLevelBelowGround } from '../../utils/rules/winterRules';
-import { getSnowLevelText } from '../../utils/snowLevelText';
+import { getSnowLevelText, isSnowAtAnyLevel } from '../../utils/snowLevelText';
 
 // Giny panoràmic: ocupa tota l'última fila de la graella (vegeu `fullRow` a DetailWidgetsGrid), així que
 // a l'esquerra hi ha la xifra d'ara i la mínima de 48 h, i a la dreta un perfil altitud × temps on la
@@ -50,10 +50,12 @@ export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, la
     const unitLabel = isFt ? t.feet : t.metres;
     const unitShort = isFt ? 'ft' : 'm';
     const displayLevel = snowLimit !== null ? toDisplay(snowLimit) : '--';
+    // Cota de 0 m (isoterma a 300 m o menys): neva a qualsevol altitud, i es diu així en lloc de "0 metres".
+    const anyLevelNow = isSnowAtAnyLevel(snowLimit);
     const hereM = typeof elevation === 'number' && isFinite(elevation) ? elevation : null;
     // Isoterma per sota del terra (ICON la dona negativa quan tota la columna és sota 0 °C): es diu, no es dona la xifra.
     const freezingText = hasValidData
-        ? (isFreezingLevelBelowGround(freezingLevel, hereM ?? 0) ? snowText.belowGround : `${toDisplay(freezingLevel)} ${unitShort}`)
+        ? (isFreezingLevelBelowGround(freezingLevel, hereM ?? 0) ? snowText.surface : `${toDisplay(freezingLevel)} ${unitShort}`)
         : null;
 
     const { entries, min } = useMemo(() => buildSnowLevelWindow(chartData), [chartData]);
@@ -138,7 +140,7 @@ export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, la
     }, [entries, min, isFt, hereM]);
 
     const minText = min
-        ? `${toDisplay(min.value)} ${unitShort} · ${min.idx === 0 ? t.nowLower : t.inH.replace('{h}', String(min.idx))}`
+        ? `${isSnowAtAnyLevel(min.value) ? snowText.anyLevel : `${toDisplay(min.value)} ${unitShort}`} · ${min.idx === 0 ? t.nowLower : t.inH.replace('{h}', String(min.idx))}`
         : null;
 
     const borderColor = hasValidData ? 'border-white/5' : 'border-slate-700/50';
@@ -185,6 +187,14 @@ export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, la
                             </span>
                         </div>
                     ) : (
+                    anyLevelNow ? (
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.now}</span>
+                            <span className="text-2xl sm:text-3xl font-black tracking-tighter leading-none text-white">
+                                {snowText.anyLevel}
+                            </span>
+                        </div>
+                    ) : (
                     <div className="flex flex-col">
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.now}</span>
                         <span className={`text-4xl sm:text-5xl font-black tracking-tighter tabular-nums leading-none ${hasValidData ? 'text-white' : 'text-slate-600'}`}>
@@ -194,6 +204,7 @@ export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, la
                             {hasValidData ? unitLabel : t.noData}
                         </span>
                     </div>
+                    )
                     )}
                     {minText && (
                         <div className="flex items-start gap-2 sm:pt-3 sm:border-t sm:border-white/5 sm:w-full">

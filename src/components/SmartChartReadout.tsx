@@ -45,13 +45,19 @@ export const SmartChartReadout = ({ title, isNow, nowLabel, value, note, source,
                             {title}
                         </div>
                         <div data-testid="readout-primary" className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                            {/* La xifra en gran i la unitat ("km/h", "mm", "m") més petita: hi cap la ratxa o la probabilitat al costat. */}
+                            {/* La xifra en gran i la unitat ("km/h", "mm", "m") més petita: hi cap la ratxa o la probabilitat al costat.
+                                Un valor sense xifra ("Qualsevol cota", "Inversió" a la cota de neu) és un text sencer: no es parteix
+                                com si l'última paraula fos la unitat, i va una mica més petit perquè hi càpiga. */}
+                            {value !== null && !/\d/.test(value) ? (
+                                <span className="text-[28px] leading-tight font-semibold tracking-tight text-slate-50">{value}</span>
+                            ) : (
                             <span className="text-[40px] leading-none font-semibold tracking-tight text-slate-50 tabular-nums">
                                 {value === null ? '—' : value.split(' ')[0]}
                                 {value !== null && value.includes(' ') && (
                                     <>{' '}<span className="text-lg font-medium tracking-normal text-slate-300">{value.slice(value.indexOf(' ') + 1)}</span></>
                                 )}
                             </span>
+                            )}
                             {note && <span data-testid={`readout-${note.key}`} className="text-sm text-slate-300 tabular-nums">{note.text}</span>}
                             {source && <span className="text-xs text-slate-400">{source}</span>}
                         </div>

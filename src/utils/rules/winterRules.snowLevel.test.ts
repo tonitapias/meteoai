@@ -4,7 +4,7 @@ import { calculateSnowLevel, isFreezingLevelBelowGround, isSnowLevelInversion, r
 
 describe('cota de neu amb el terra glaçat', () => {
     describe('isoterma sota el terra (ICON l\'extrapola: -50 a -250 m a Kíev)', () => {
-        it('una isoterma negativa o per sota del lloc és "sota el terra"', () => {
+        it('una isoterma negativa o per sota del lloc queda sota el terreny (es mostra "en superfície")', () => {
             expect(isFreezingLevelBelowGround(-200, 169)).toBe(true);
             expect(isFreezingLevelBelowGround(100, 169)).toBe(true);
             expect(isFreezingLevelBelowGround(0, 169)).toBe(true);

@@ -21,6 +21,7 @@ import {
   ArrivalBackdrop, CloudsScene, MeteosatSatellite, Parachute, ReentryScene, SpaceScene, StationScene, TropopauseScene,
 } from './ElevatorScenes';
 import { ELEVATOR_TEXT } from './elevatorI18n';
+import { getSnowLevelText, isSnowAtAnyLevel } from '../../utils/snowLevelText';
 import { MeteosatDisc } from './MeteosatDisc';
 import { useMeteosatImage } from '../../hooks/welcome/useMeteosatImage';
 import { markSecretFound } from '../../utils/welcome/secretsFound';
@@ -101,8 +102,14 @@ export default function SkyElevator({ sky, lang, unit, cloudNames, landsOnForeca
     mid: cloudTag(cloudNames.mid, clouds?.mid, fill(labels.bandMid, { range: range(3, 8) })),
     low: cloudTag(cloudNames.low, clouds?.low, fill(labels.bandLow, { km: km(3) })),
   };
+  // Una cota de 0 m es diu "a qualsevol cota" (snowLevelText.ts), com a la resta de l'app.
   const snow = clouds?.snowLevel != null
-    ? { line: labels.snowLine, level: fill(labels.snowLevel, { alt: formatAltitude(clouds.snowLevel, unit, locale) }) }
+    ? {
+        line: labels.snowLine,
+        level: fill(labels.snowLevel, {
+          alt: isSnowAtAnyLevel(clouds.snowLevel) ? getSnowLevelText(lang).anyLevel.toLowerCase() : formatAltitude(clouds.snowLevel, unit, locale),
+        }),
+      }
     : null;
 
   let arrivalBody = labels.arrivalBodyNoAge;

@@ -18,7 +18,7 @@ import { useAstroModalShell } from '../hooks/useAstroModalShell';
 import type { ChartDataPoint } from './ForecastSection';
 import { buildSnowLevelWindow, SNOW_LEVEL_WINDOW_HOURS } from '../utils/snowLevelWindow';
 import { calculateSnowLevel, isFreezingLevelBelowGround } from '../utils/rules/winterRules';
-import { getSnowLevelText } from '../utils/snowLevelText';
+import { getSnowLevelText, isSnowAtAnyLevel } from '../utils/snowLevelText';
 
 interface SnowLevelModalProps {
   // Mateixa font que SnowLevelWidget al dashboard (calculations.currentFreezingLevel) —
@@ -27,7 +27,7 @@ interface SnowLevelModalProps {
   freezingLevel: number | null;
   /** Inversió ara (calculations.currentSnowInversion), el mateix que el giny. */
   snowInversion?: boolean;
-  /** Altitud del lloc (m): per dir "sota el terra" quan la isoterma hi queda per sota. */
+  /** Altitud del lloc (m): per dir "en superfície" quan la isoterma hi queda per sota. */
   elevation?: number | null;
   chartDataFull: ChartDataPoint[];
   unit: WeatherUnit;
@@ -287,17 +287,23 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
               ) : (
               <div className="flex flex-col items-center sm:items-start gap-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.levelNow}</span>
-                <span className="text-5xl sm:text-6xl font-black tracking-tighter tabular-nums leading-none text-white">
-                  {currentSnowLevel !== null ? toDisplay(currentSnowLevel) : '--'}
-                </span>
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{unitLabel}</span>
+                {isSnowAtAnyLevel(currentSnowLevel) ? (
+                  <span className="text-4xl sm:text-5xl font-black tracking-tighter leading-none text-white">{snowText.anyLevel}</span>
+                ) : (
+                  <>
+                    <span className="text-5xl sm:text-6xl font-black tracking-tighter tabular-nums leading-none text-white">
+                      {currentSnowLevel !== null ? toDisplay(currentSnowLevel) : '--'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{unitLabel}</span>
+                  </>
+                )}
               </div>
               )}
               {typeof freezingLevel === 'number' && (
                 <div className="flex flex-col items-center sm:items-start gap-2 flex-1">
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-500/20 bg-black/40 w-fit">
                     <Thermometer className="w-3.5 h-3.5 text-sky-300" />
-                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {freezingBelowGround ? snowText.belowGround.toLowerCase() : `${toDisplay(freezingLevel)} ${unitLabel.toLowerCase()}`}</span>
+                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {freezingBelowGround ? snowText.surface.toLowerCase() : `${toDisplay(freezingLevel)} ${unitLabel.toLowerCase()}`}</span>
                   </div>
                 </div>
               )}
@@ -313,7 +319,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t.minWindow}</span>
                   <span className="text-sm font-bold text-sky-300">
                     {minWindow.idx === 0 ? t.activeNow : `${t.in_} ${minWindow.idx}${t.hoursShort}`}
-                    {' · '}{toDisplay(minWindow.value)} {unitLabel.toLowerCase()}
+                    {' · '}{isSnowAtAnyLevel(minWindow.value) ? snowText.anyLevel.toLowerCase() : `${toDisplay(minWindow.value)} ${unitLabel.toLowerCase()}`}
                   </span>
                 </div>
               </div>
@@ -328,7 +334,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
                 {activeEntry ? (
                   <span className="text-[11px] font-mono font-bold text-slate-200">
                     {isScrubbing ? activeEntry.timeStr.slice(11, 16) : t.now}
-                    {' · '}{displayInversion ? snowText.inversion.toLowerCase() : displaySnowLevel !== null ? `${toDisplay(displaySnowLevel)} ${unitLabel.toLowerCase()}` : '--'}
+                    {' · '}{displayInversion ? snowText.inversion.toLowerCase() : displaySnowLevel !== null ? (isSnowAtAnyLevel(displaySnowLevel) ? snowText.anyLevel.toLowerCase() : `${toDisplay(displaySnowLevel)} ${unitLabel.toLowerCase()}`) : '--'}
                   </span>
                 ) : (
                   <span className="text-[10px] text-slate-600 italic">{t.scrubHint}</span>
@@ -355,7 +361,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
                   aria-valuemin={0}
                   aria-valuemax={N - 1}
                   aria-valuenow={activeIndex}
-                  aria-valuetext={activeEntry ? `${activeEntry.timeStr.slice(11, 16)} · ${activeEntry.inversion ? snowText.inversion.toLowerCase() : activeEntry.snowLevel !== null ? `${activeEntry.snowLevel} m` : '--'}` : undefined}
+                  aria-valuetext={activeEntry ? `${activeEntry.timeStr.slice(11, 16)} · ${activeEntry.inversion ? snowText.inversion.toLowerCase() : activeEntry.snowLevel !== null ? (isSnowAtAnyLevel(activeEntry.snowLevel) ? snowText.anyLevel.toLowerCase() : `${activeEntry.snowLevel} m`) : '--'}` : undefined}
                   onKeyDown={handleKeyDown}
                 >
                   {dayMarkers.map(m => (
@@ -399,7 +405,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
             </div>
 
             {/* TARGETES D'ESTADÍSTIQUES */}
-            <StatsSection t={t} minSnowLevel={minSnowLevel} maxSnowLevel={maxSnowLevel} toDisplay={toDisplay} unitLabel={unitLabel} />
+            <StatsSection t={t} minSnowLevel={minSnowLevel} maxSnowLevel={maxSnowLevel} toDisplay={toDisplay} unitLabel={unitLabel} anyLevel={snowText.anyLevelShort} />
           </div>
         )}
       </div>
@@ -413,13 +419,20 @@ interface StatsSectionProps {
   maxSnowLevel: number | null;
   toDisplay: (m: number) => number;
   unitLabel: string;
+  /** Text d'una cota de 0 m ("Qualsevol cota"), en lloc de "0 metres". */
+  anyLevel: string;
 }
 
-const StatsSection = memo(function StatsSection({ t, minSnowLevel, maxSnowLevel, toDisplay, unitLabel }: StatsSectionProps) {
+const StatsSection = memo(function StatsSection({ t, minSnowLevel, maxSnowLevel, toDisplay, unitLabel, anyLevel }: StatsSectionProps) {
+  const card = (level: number | null) => level === null
+    ? { value: '--', sub: unitLabel }
+    : isSnowAtAnyLevel(level) ? { value: anyLevel, sub: '' } : { value: `${toDisplay(level)}`, sub: unitLabel };
+  const minCard = card(minSnowLevel);
+  const maxCard = card(maxSnowLevel);
   return (
     <div className="grid grid-cols-2 gap-3">
-      <StatCard label={t.minLevel} value={minSnowLevel !== null ? `${toDisplay(minSnowLevel)}` : '--'} sub={unitLabel} icon={<Mountain className="w-3.5 h-3.5" />} />
-      <StatCard label={t.maxLevel} value={maxSnowLevel !== null ? `${toDisplay(maxSnowLevel)}` : '--'} sub={unitLabel} icon={<Mountain className="w-3.5 h-3.5" />} />
+      <StatCard label={t.minLevel} value={minCard.value} sub={minCard.sub} icon={<Mountain className="w-3.5 h-3.5" />} />
+      <StatCard label={t.maxLevel} value={maxCard.value} sub={maxCard.sub} icon={<Mountain className="w-3.5 h-3.5" />} />
     </div>
   );
 });

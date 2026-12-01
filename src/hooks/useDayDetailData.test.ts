@@ -137,6 +137,21 @@ describe('useDayDetailData: gràfic del detall de dia', () => {
         expect(renderHook(() => useDayDetailData(data, 0)).result.current.snowLevelInversion).toBe(false);
     });
 
+    it('un dia amb la cota a 0 m diu "a qualsevol cota" i, si puja, la més alta', () => {
+        // Kíev, 30-11-2026: isoterma sota el terreny tot el dia (cota 0 m). A la tarda puja a 500 m (cota 200 m).
+        const withLevels = (levels: number[]) => ({
+            ...data,
+            elevation: 169,
+            hourly: { ...data.hourly, temperature_2m: Array.from({ length: HOURS }, () => 1), freezing_level_height: levels }
+        } as unknown as ExtendedWeatherData);
+        const flat = renderHook(() => useDayDetailData(withLevels(Array.from({ length: HOURS }, () => -120)), 0));
+        expect(flat.result.current.snowLevelAnyLevel).toEqual({ max: null });
+        const rising = renderHook(() => useDayDetailData(withLevels(Array.from({ length: HOURS }, (_, i) => (i % 24 >= 14 ? 500 : -120))), 0));
+        expect(rising.result.current.snowLevelAnyLevel).toEqual({ max: 200 });
+        // Fixture normal (isoterma a 1.500 m): cota 1.200 m, xifra de sempre.
+        expect(renderHook(() => useDayDetailData(data, 0)).result.current.snowLevelAnyLevel).toBeNull();
+    });
+
     it('la cota de neu del resum surt de la mateixa sèrie que dibuixa el gràfic', () => {
         const { result } = renderHook(() => useDayDetailData(data, 0));
         // freezing_level 1500 m − buffer de cota → mateix valor a totes les hores → "NNNm" sense rang.

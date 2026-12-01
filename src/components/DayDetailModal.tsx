@@ -79,7 +79,7 @@ export default function DayDetailModal({
 
   const {
     dayData, extremes, dayCode, avgDaylightClouds, windMax, gustsMax, precipProbMax, spread, isRegionalDay,
-    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, daylightSec, neighbours, dayIndices, nowIndex
+    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, snowLevelAnyLevel, daylightSec, neighbours, dayIndices, nowIndex
   } = useDayDetailData(data, selectedDayIndex, unit);
 
   const [view, setView] = useState<HoursView>('column');
@@ -322,6 +322,11 @@ export default function DayDetailModal({
       snowLevelRelevant
           ? snowLevelInversion
               ? { label: td.snowLevel, value: getSnowLevelText(lang).inversion, note: getSnowLevelText(lang).inversionNote, noteTestId: 'note-snow', testId: 'stat-snow' }
+              : snowLevelAnyLevel
+              ? {
+                  label: td.snowLevel, value: getSnowLevelText(lang).anyLevel, noteTestId: 'note-snow', testId: 'stat-snow',
+                  note: snowLevelAnyLevel.max !== null ? getSnowLevelText(lang).anyLevelMax.replace('{v}', `${snowLevelAnyLevel.max} m`) : undefined
+              }
               : { label: td.snowLevel, value: snowLevelText, testId: 'stat-snow' }
           : {
               label: td.sunShort, value: sunshineValue, testId: 'stat-sunshine', noteTestId: 'note-sunshine',

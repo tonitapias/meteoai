@@ -113,7 +113,7 @@ const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Num
 /**
  * La isoterma 0 °C del model queda per sota del terra del lloc: per sobre del terra no hi ha cap capa a més de 0 °C.
  * ICON ho publica així, extrapolant la isoterma sota terra (-250 m a Kíev, a 169 m, el 30-11-2026); GFS hi posa 0 m.
- * Aquest número no és cap altitud on faci 0 °C: es mostra com "sota el terra", no com a xifra.
+ * Aquest número no és cap altitud on faci 0 °C: es mostra com "en superfície" (el nivell de congelació és el terra), no com a xifra.
  */
 export const isFreezingLevelBelowGround = (freezingLevel: unknown, elevation: number): boolean =>
     isFiniteNumber(freezingLevel) && freezingLevel < elevation;
