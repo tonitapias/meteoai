@@ -1,21 +1,21 @@
 // Cota de neu i isoterma amb el terra glaçat: casos reals de Kíev (169 m) i Bucarest (83 m), 30-11 i 2/3-12-2026.
 import { describe, it, expect } from 'vitest';
-import { calculateSnowLevel, isFreezingLevelBelowGround, isSnowLevelInversion, resolveSnowLevel } from './winterRules';
+import { calculateSnowLevel, isFreezingLevelBelowSeaLevel, isSnowLevelInversion, resolveSnowLevel } from './winterRules';
 
 describe('cota de neu amb el terra glaçat', () => {
-    describe('isoterma sota el terra (ICON l\'extrapola: -50 a -250 m a Kíev)', () => {
-        it('una isoterma negativa o per sota del lloc queda sota el terreny (es mostra "en superfície")', () => {
-            expect(isFreezingLevelBelowGround(-200, 169)).toBe(true);
-            expect(isFreezingLevelBelowGround(100, 169)).toBe(true);
-            expect(isFreezingLevelBelowGround(0, 169)).toBe(true);
+    describe('isoterma negativa (ICON l\'extrapola: -50 a -250 m a Kíev)', () => {
+        it('una isoterma negativa és per sota del nivell del mar (es mostra "< 0 m")', () => {
+            expect(isFreezingLevelBelowSeaLevel(-200)).toBe(true);
+            expect(isFreezingLevelBelowSeaLevel(-1280)).toBe(true);
         });
-        it('una isoterma per sobre del lloc no ho és', () => {
-            expect(isFreezingLevelBelowGround(169, 169)).toBe(false);
-            expect(isFreezingLevelBelowGround(1420, 169)).toBe(false);
+        it('0 m o més es mostra amb la xifra, encara que quedi per sota del lloc (100 m a Kíev, a 169 m)', () => {
+            expect(isFreezingLevelBelowSeaLevel(0)).toBe(false);
+            expect(isFreezingLevelBelowSeaLevel(100)).toBe(false);
+            expect(isFreezingLevelBelowSeaLevel(1420)).toBe(false);
         });
         it('sense isoterma no es diu res', () => {
-            expect(isFreezingLevelBelowGround(null, 169)).toBe(false);
-            expect(isFreezingLevelBelowGround(Number.NaN, 169)).toBe(false);
+            expect(isFreezingLevelBelowSeaLevel(null)).toBe(false);
+            expect(isFreezingLevelBelowSeaLevel(Number.NaN)).toBe(false);
         });
         it('la cota continua sent 0 m (neu a qualsevol altitud), no una cota negativa', () => {
             expect(resolveSnowLevel(-200, 169, -7)).toBe(0);

@@ -5,8 +5,8 @@ import { WIDGET_BASE_STYLE, TITLE_STYLE, MATRIX_BG } from './widgetStyles';
 import { getTrans } from './widgetHelpers';
 import { Language } from '../../translations';
 import { buildSnowLevelWindow } from '../../utils/snowLevelWindow';
-import { calculateSnowLevel, isFreezingLevelBelowGround } from '../../utils/rules/winterRules';
-import { getSnowLevelText, isSnowAtAnyLevel } from '../../utils/snowLevelText';
+import { calculateSnowLevel, isFreezingLevelBelowSeaLevel } from '../../utils/rules/winterRules';
+import { FREEZING_BELOW_SEA_LEVEL, getSnowLevelText, isSnowAtAnyLevel } from '../../utils/snowLevelText';
 
 // Giny panoràmic: ocupa tota l'última fila de la graella (vegeu `fullRow` a DetailWidgetsGrid), així que
 // a l'esquerra hi ha la xifra d'ara i la mínima de 48 h, i a la dreta un perfil altitud × temps on la
@@ -53,9 +53,9 @@ export const SnowLevelWidget = ({ freezingLevel, snowInversion = false, unit, la
     // Cota de 0 m (isoterma a 300 m o menys): neva a qualsevol altitud, i es diu així en lloc de "0 metres".
     const anyLevelNow = isSnowAtAnyLevel(snowLimit);
     const hereM = typeof elevation === 'number' && isFinite(elevation) ? elevation : null;
-    // Isoterma per sota del terra (ICON la dona negativa quan tota la columna és sota 0 °C): es diu, no es dona la xifra.
+    // Isoterma negativa (ICON l'extrapola sota el nivell del mar quan tota la columna és sota 0 °C): "< 0 m", no la xifra.
     const freezingText = hasValidData
-        ? (isFreezingLevelBelowGround(freezingLevel, hereM ?? 0) ? snowText.surface : `${toDisplay(freezingLevel)} ${unitShort}`)
+        ? `${isFreezingLevelBelowSeaLevel(freezingLevel) ? FREEZING_BELOW_SEA_LEVEL : toDisplay(freezingLevel)} ${unitShort}`
         : null;
 
     const { entries, min } = useMemo(() => buildSnowLevelWindow(chartData), [chartData]);

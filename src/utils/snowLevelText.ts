@@ -1,18 +1,11 @@
 // src/utils/snowLevelText.ts
 // Textos compartits de la cota de neu i la isoterma 0 °C quan no es poden donar com una xifra normal (vegeu
-// isFreezingLevelBelowGround i isSnowLevelInversion a rules/winterRules.ts). Tots els llocs que mostren la cota o la
+// isFreezingLevelBelowSeaLevel i isSnowLevelInversion a rules/winterRules.ts). Tots els llocs que mostren la cota o la
 // isoterma (giny i modal de cota, modal de tempesta, taula del model regional, gràfics, detall del dia, ascensor de la
 // benvinguda) diuen el mateix, amb la terminologia dels serveis meteorològics.
 import type { Language } from '../translations';
 
 export interface SnowLevelText {
-    /**
-     * Isoterma per sota del terreny del lloc (ICON l'extrapola negativa quan tota la columna és sota 0 °C): el nivell de
-     * congelació és "en superfície", com l'indica l'aviació ("SFC"). No una xifra negativa ni "sota el terra".
-     */
-    surface: string;
-    /** Versió curta per a columnes estretes. */
-    surfaceShort: string;
     /**
      * Cota de neu de 0 m (isoterma a 300 m o menys): neva a qualsevol altitud. Els serveis ho diuen així ("fins a nivell
      * de mar", "a qualsevol cota") i no "0 m"; "a qualsevol cota" també val per als llocs d'interior.
@@ -43,8 +36,6 @@ export interface SnowLevelText {
 
 const TEXT: Record<Language, SnowLevelText> = {
     ca: {
-        surface: 'En superfície',
-        surfaceShort: 'Superfície',
         anyLevel: 'A qualsevol cota',
         anyLevelShort: 'Qualsevol cota',
         anyLevelMax: 'màxima {v}',
@@ -55,8 +46,6 @@ const TEXT: Record<Language, SnowLevelText> = {
         inversionPrecip: 'Si hi precipita, sovint és pluja que es glaça en tocar terra',
     },
     es: {
-        surface: 'En superficie',
-        surfaceShort: 'Superficie',
         anyLevel: 'A cualquier cota',
         anyLevelShort: 'Cualquier cota',
         anyLevelMax: 'máxima {v}',
@@ -67,8 +56,6 @@ const TEXT: Record<Language, SnowLevelText> = {
         inversionPrecip: 'Si precipita, a menudo es lluvia que se hiela al tocar el suelo',
     },
     en: {
-        surface: 'At the surface',
-        surfaceShort: 'Surface',
         anyLevel: 'At any altitude',
         anyLevelShort: 'Any altitude',
         anyLevelMax: 'highest {v}',
@@ -79,8 +66,6 @@ const TEXT: Record<Language, SnowLevelText> = {
         inversionPrecip: 'If anything falls, it is often rain that freezes on contact with the ground',
     },
     fr: {
-        surface: 'En surface',
-        surfaceShort: 'Surface',
         anyLevel: 'À toute altitude',
         anyLevelShort: 'Toute altitude',
         anyLevelMax: 'maximum {v}',
@@ -91,6 +76,12 @@ const TEXT: Record<Language, SnowLevelText> = {
         inversionPrecip: "S'il y a des précipitations, c'est souvent de la pluie qui gèle au contact du sol",
     },
 };
+
+/**
+ * Isoterma negativa (isFreezingLevelBelowSeaLevel): "< 0", seguit de la unitat ("< 0 m", "< 0 ft"). És igual en tots
+ * els idiomes: glaça a qualsevol altitud, i no es dona una xifra negativa que no correspon a cap lloc.
+ */
+export const FREEZING_BELOW_SEA_LEVEL = '< 0';
 
 export const getSnowLevelText = (lang: string | null | undefined): SnowLevelText =>
     TEXT[(lang ?? 'ca') as Language] ?? TEXT.ca;

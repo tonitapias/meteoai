@@ -15,8 +15,8 @@ import { WEATHER_THRESHOLDS } from '../constants/weatherConfig';
 import { classifyShear, getBulkShearKmh, type ShearClass } from '../utils/rules/shearRules';
 import { niceTicks } from '../utils/chartTicks';
 import { ChartGridLines, ChartTickLabels } from './widgets/ChartTicks';
-import { isFreezingLevelBelowGround } from '../utils/rules/winterRules';
-import { getSnowLevelText } from '../utils/snowLevelText';
+import { isFreezingLevelBelowSeaLevel } from '../utils/rules/winterRules';
+import { FREEZING_BELOW_SEA_LEVEL } from '../utils/snowLevelText';
 
 const { CAPE, ALERTS } = WEATHER_THRESHOLDS;
 
@@ -150,13 +150,10 @@ export default function StormModal({ weatherData, freezingLevel, onClose, lang =
 
   const currentCape = N > 0 ? windowEntries[0].cape : null;
   const currentFreezingLevel = freezingLevel !== undefined ? freezingLevel : (N > 0 ? windowEntries[0].freezingLevel : null);
-  // ICON dona la isoterma negativa quan tota la columna és sota 0 °C: es diu "en superfície", no "-120 m".
-  const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
+  // ICON dona la isoterma negativa quan tota la columna és sota 0 °C: "< 0 m", no "-120 m".
   const freezingText = currentFreezingLevel === null
     ? '--'
-    : isFreezingLevelBelowGround(currentFreezingLevel, elevation)
-      ? getSnowLevelText(safeLang).surface.toLowerCase()
-      : `${Math.round(currentFreezingLevel)} m`;
+    : `${isFreezingLevelBelowSeaLevel(currentFreezingLevel) ? FREEZING_BELOW_SEA_LEVEL : Math.round(currentFreezingLevel)} m`;
   const currentShear = N > 0 ? windowEntries[0].shear : null;
   const severity = getSeverity(currentCape, t);
 

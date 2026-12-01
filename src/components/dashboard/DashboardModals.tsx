@@ -160,7 +160,6 @@ export const DashboardModals = () => {
                 <SnowLevelModal
                     freezingLevel={calculations.currentFreezingLevel ?? null}
                     snowInversion={calculations.currentSnowInversion === true}
-                    elevation={typeof weatherData.elevation === 'number' ? weatherData.elevation : null}
                     chartDataFull={calculations.chartDataFull || []}
                     unit={flags.unit}
                     onClose={() => actions.setShowSnowLevelModal(false)}
