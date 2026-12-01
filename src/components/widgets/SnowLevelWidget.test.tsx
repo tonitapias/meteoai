@@ -31,11 +31,14 @@ describe('buildSnowLevelWindow', () => {
 });
 
 describe('SnowLevelWidget', () => {
-    it('amb la isoterma sota el terra diu "sota el terra", no una xifra negativa ni inventada', () => {
+    it('amb la isoterma sota el terreny diu "en superfície" i "a qualsevol cota", no xifres negatives ni inventades', () => {
         // Kíev (169 m), 30-11-2026: ICON dona -120 m. Abans el giny deia "0 °C · 300 m".
         render(<SnowLevelWidget freezingLevel={-120} chartData={hours([0, 0, 0])} elevation={169} unit="C" lang="ca" />);
-        expect(screen.getByText('0 °C · Sota el terra')).toBeTruthy();
-        expect(screen.getByText('0')).toBeTruthy();
+        expect(screen.getByText('0 °C · En superfície')).toBeTruthy();
+        // Cota de 0 m: neva a qualsevol altitud, i es diu així (també a la mínima de 48 h).
+        expect(screen.getByText('A qualsevol cota')).toBeTruthy();
+        expect(screen.getByText('A qualsevol cota · ara mateix')).toBeTruthy();
+        expect(screen.queryByText('0')).toBeNull();
     });
 
     it('amb inversió no dona cap cota: ho diu i ensenya la isoterma real', () => {

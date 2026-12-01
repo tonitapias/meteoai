@@ -175,6 +175,16 @@ export const useDayDetailData = (
      return `${min} - ${max}m`;
   }, [snowLevels]);
 
+  // Dia amb la cota més baixa a 0 m: la targeta diu "a qualsevol cota" (snowLevelText.ts) en lloc de "0m", i si la
+  // cota puja durant el dia, la més alta va a la nota. null si la cota mínima del dia és per sobre de 0 m.
+  const snowLevelAnyLevel = useMemo<{ max: number | null } | null>(() => {
+     if (snowLevels.length === 0) return null;
+     const min = Math.round(Math.min(...snowLevels));
+     if (min > 0) return null;
+     const max = Math.round(Math.max(...snowLevels));
+     return { max: max - min < 50 ? null : max };
+  }, [snowLevels]);
+
   // Distància màxima de la cota per sobre del lloc perquè es mostri (si no neva aquell dia).
   const SNOW_LEVEL_NEAR_M = 1500;
 
@@ -209,6 +219,6 @@ export const useDayDetailData = (
   // que assumia un bloc contigu de 24 posicions.
   return {
     dayData, extremes, dayCode, avgDaylightClouds, windMax, gustsMax, precipProbMax, spread, isRegionalDay,
-    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, daylightSec, neighbours, dayIndices, nowIndex
+    hourlyData, comparisonData, snowLevelText, snowLevelRelevant, snowLevelInversion, snowLevelAnyLevel, daylightSec, neighbours, dayIndices, nowIndex
   };
 };

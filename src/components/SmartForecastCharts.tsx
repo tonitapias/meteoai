@@ -41,7 +41,7 @@ import { getSmartForecastText, type SmartForecastText } from './smartForecastI18
 import { DashSample, SmartChartLegend, type LegendModel } from './SmartChartLegend';
 import { SmartChartReadout, type ReadoutItem } from './SmartChartReadout';
 import { MATRIX_BG } from './widgets/widgetStyles';
-import { getSnowLevelText } from '../utils/snowLevelText';
+import { getSnowLevelText, isSnowAtAnyLevel } from '../utils/snowLevelText';
 
 type ChartLayer = 'temp' | 'rain' | 'precip' | 'wind' | 'cloud' | 'humidity' | 'snowLevel';
 type ChartTab = 'temp' | 'rain' | 'wind' | 'snow';
@@ -615,9 +615,11 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
       { label: text.figures.maxWind, value: wind.maxWind ? `${Math.round(wind.maxWind.value)} km/h` : '—', sub: wind.maxWind ? hourAt(wind.maxWind.index) : '' },
   ];
 
+  // Una cota de 0 m es diu "a qualsevol cota" (snowLevelText.ts), com al giny i al modal.
+  const snowFigure = (v: number): string => (isSnowAtAnyLevel(v) ? getSnowLevelText(lang).anyLevel : meters(v));
   const snowFigures: KeyFigureData[] = [
-      { label: text.figures.snowLow, value: snowLevel.low ? meters(snowLevel.low.value) : '—', sub: snowLevel.low ? hourAt(snowLevel.low.index) : '' },
-      { label: text.figures.snowHigh, value: snowLevel.high ? meters(snowLevel.high.value) : '—', sub: snowLevel.high ? hourAt(snowLevel.high.index) : '' },
+      { label: text.figures.snowLow, value: snowLevel.low ? snowFigure(snowLevel.low.value) : '—', sub: snowLevel.low ? hourAt(snowLevel.low.index) : '' },
+      { label: text.figures.snowHigh, value: snowLevel.high ? snowFigure(snowLevel.high.value) : '—', sub: snowLevel.high ? hourAt(snowLevel.high.index) : '' },
   ];
 
   // Una frase sota el xip d'acord: de quina xifra surt.
@@ -668,7 +670,11 @@ const SmartForecastCharts = memo(({ data, comparisonData, lang = 'ca', regionalM
   const formatValue = (tab: ChartTab, p: HourlyChartPoint): string | null => {
       if (tab === 'temp') return p.temp === null ? null : degrees(p.temp);
       if (tab === 'wind') return p.wind === null ? null : `${Math.round(p.wind)} km/h`;
-      if (tab === 'snow') return p.snowInversion ? snowText.inversion : p.snowLevel === null ? null : meters(p.snowLevel);
+      if (tab === 'snow') {
+          if (p.snowInversion) return snowText.inversion;
+          if (p.snowLevel === null) return null;
+          return isSnowAtAnyLevel(p.snowLevel) ? snowText.anyLevelShort : meters(p.snowLevel);
+      }
       // Pluja als models: volum i probabilitat junts ("0,4 mm · 55%"); un model sense probabilitat (AIFS) només en porta el volum.
       const mm = p.precip === null ? null : `${oneDecimal(p.precip)} mm`;
       const pct = p.rain === null ? null : `${Math.round(p.rain)}%`;
