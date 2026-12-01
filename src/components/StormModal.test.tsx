@@ -56,10 +56,10 @@ describe('StormModal — cisallament', () => {
 });
 
 describe('StormModal — nivell de congelació', () => {
-    it("mostra el mateix valor d'ara que el giny de cota, i amb la isoterma sota el terreny diu \"en superfície\" en lloc d'una xifra negativa", () => {
+    it("mostra el mateix valor d'ara que el giny de cota, i amb la isoterma negativa diu \"< 0 m\" en lloc de la xifra", () => {
         const data = { ...buildWeather(), elevation: 169 } as ExtendedWeatherData;
         const { container, unmount } = render(<StormModal weatherData={data} freezingLevel={-120} onClose={() => {}} lang="ca" />);
-        expect(container.textContent).toContain('Nivell de Congelacióen superfície');
+        expect(container.textContent).toContain('Nivell de Congelació< 0 m');
         expect(container.textContent).not.toContain('-120 m');
         unmount();
         const { container: c2 } = render(<StormModal weatherData={data} freezingLevel={1420} onClose={() => {}} lang="ca" />);

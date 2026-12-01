@@ -111,12 +111,13 @@ export const calculateSnowLevel = (freezingLevel: unknown): number | null => {
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
- * La isoterma 0 °C del model queda per sota del terra del lloc: per sobre del terra no hi ha cap capa a més de 0 °C.
- * ICON ho publica així, extrapolant la isoterma sota terra (-250 m a Kíev, a 169 m, el 30-11-2026); GFS hi posa 0 m.
- * Aquest número no és cap altitud on faci 0 °C: es mostra com "en superfície" (el nivell de congelació és el terra), no com a xifra.
+ * La isoterma 0 °C del model és negativa: ICON l'extrapola per sota del nivell del mar quan tota la columna és sota
+ * 0 °C (-250 m a Kíev, a 169 m, el 30-11-2026; -1.280 m a Fairbanks); GFS hi posa 0 m. Una altitud negativa no és cap
+ * lloc on faci 0 °C: es mostra "< 0 m" (glaça a qualsevol altitud), no la xifra. Una isoterma positiva però per sota del
+ * lloc sí que es mostra (100 m a Kíev): és real per a les zones més baixes del voltant, i a la muntanya és la dada útil.
  */
-export const isFreezingLevelBelowGround = (freezingLevel: unknown, elevation: number): boolean =>
-    isFiniteNumber(freezingLevel) && freezingLevel < elevation;
+export const isFreezingLevelBelowSeaLevel = (freezingLevel: unknown): boolean =>
+    isFiniteNumber(freezingLevel) && freezingLevel < 0;
 
 /**
  * Inversió amb capa càlida en altura: a terra glaça (temperatura a 2 m <= 0 °C) però la isoterma del model és prou

@@ -4,7 +4,7 @@
 // cada fila coincideix amb la de la resta de l'app (vegeu hourlyWeatherCode.ts).
 import type { ExtendedWeatherData, StrictCurrentWeather } from '../types/weatherLogicTypes';
 import { getHourlyWeatherCode, getHourlyEffectiveCloudCover, resolveModelFreezingLevel, resolveIsDay, type HourlySeries } from './hourlyWeatherCode';
-import { isFreezingLevelBelowGround, isSnowLevelInversion } from './rules/winterRules';
+import { isFreezingLevelBelowSeaLevel, isSnowLevelInversion } from './rules/winterRules';
 import { getInversionCorrectedTemp } from './rules/temperatureCorrections';
 import { calculateEffectiveCloudCover } from './rules/cloudRules';
 import { extractValidArrayNum, getSafeArrayNum, getSafeMonthFromIso } from './weatherMath';
@@ -25,8 +25,8 @@ export interface RegionalHourlyRow {
      * temperatura, que pot errar més d'1 km, com si fos una dada).
      */
     freezingLevel: number | null;
-    /** La isoterma queda sota el terra (ICON la dona negativa quan tota la columna és sota 0 °C). */
-    freezingBelowGround: boolean;
+    /** Isoterma negativa (ICON l'extrapola sota el nivell del mar quan tota la columna és sota 0 °C): es mostra "<0". */
+    freezingBelowSeaLevel: boolean;
     /** A terra glaça i la isoterma és amunt: capa càlida en altura (rules/winterRules.ts::isSnowLevelInversion). */
     freezingInversion: boolean;
     isDay: boolean;
@@ -143,7 +143,7 @@ export const buildRegionalHourlyRows = ({
             windDir: getSafeArrayNum(hourly.wind_direction_10m, i, 0),
             cape: getSafeArrayNum(hourly.cape, i, 0),
             freezingLevel,
-            freezingBelowGround: isFreezingLevelBelowGround(freezingLevel, iconElevation),
+            freezingBelowSeaLevel: isFreezingLevelBelowSeaLevel(freezingLevel),
             freezingInversion: isSnowLevelInversion(freezingLevel, iconElevation, tempActual),
             isDay,
             cloudCover: calculateEffectiveCloudCover(low, mid, high),

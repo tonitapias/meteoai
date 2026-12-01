@@ -215,10 +215,10 @@ describe('buildRegionalHourlyRows — homogeneïtat amb la resta de l\'app', () 
     it("sense cap isoterma de model, la fila no en mostra cap (abans, l'extrapolació des de la temperatura)", () => {
         const rows = buildRegionalHourlyRows(args);
         expect(rows.map(r => r.freezingLevel)).toEqual([null, null, null]);
-        expect(rows.every(r => !r.freezingBelowGround && !r.freezingInversion)).toBe(true);
+        expect(rows.every(r => !r.freezingBelowSeaLevel && !r.freezingInversion)).toBe(true);
     });
 
-    it('isoterma sota el terra i inversió (terra glaçat, isoterma amunt) queden marcades', () => {
+    it('isoterma negativa i inversió (terra glaçat, isoterma amunt) queden marcades', () => {
         // Bucarest (83 m) i Kíev, desembre de 2026: ICON dona -250 m amb tota la columna sota 0 °C, i 1.610 m amb
         // -5 °C a terra quan hi ha una capa càlida en altura.
         const cold = {
@@ -229,7 +229,7 @@ describe('buildRegionalHourlyRows — homogeneïtat amb la resta de l\'app', () 
         const coldBase = { elevation: 83, hourly: cold, hourlyComparison: {} } as unknown as ExtendedWeatherData;
         const rows = buildRegionalHourlyRows({ ...args, hourly: cold, elevation: 83, baseData: coldBase });
         expect(rows.map(r => r.freezingLevel)).toEqual([-250, 1610, 1610]);
-        expect(rows.map(r => r.freezingBelowGround)).toEqual([true, false, false]);
+        expect(rows.map(r => r.freezingBelowSeaLevel)).toEqual([true, false, false]);
         expect(rows.map(r => r.freezingInversion)).toEqual([false, true, false]);
     });
 

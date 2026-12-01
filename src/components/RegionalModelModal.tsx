@@ -19,7 +19,7 @@ import type { RegionalModel } from '../constants/regionalModels';
 import { buildRegionalHourlyRows } from '../utils/regionalHourlyRows';
 // Les fletxes de vent apunten cap on va, com totes les de l'app (utils/windDial.ts).
 import { windArrowRotation } from '../utils/windDial';
-import { getSnowLevelText } from '../utils/snowLevelText';
+import { FREEZING_BELOW_SEA_LEVEL, getSnowLevelText } from '../utils/snowLevelText';
 
 interface RegionalModelModalProps {
   lat: number;
@@ -192,7 +192,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
       totalSnowCm >= 0.05 ? { value: totalSnowCm, unit: 'cm' } : null
   ].filter((p): p is { value: number; unit: string } => p !== null);
   // La isoterma 0 ha de gestionar bé el null si no hi ha dades
-  // La fila amb la isoterma més baixa (només les que en tenen de debò). Si queda per sota del terreny es diu "en superfície", no "-250 m".
+  // La fila amb la isoterma més baixa (només les que en tenen de debò). Si és negativa es diu "< 0 m", no "-250 m".
   const minIsoRow = useMemo(() => hourlyRows.reduce<typeof hourlyRows[number] | null>(
       (lowest, row) => row.freezingLevel !== null && (lowest === null || row.freezingLevel < (lowest.freezingLevel as number)) ? row : lowest,
       null
@@ -202,7 +202,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
   // la xifra és real (el sostre de la capa càlida) i va marcada.
   const isoValue = (row: typeof hourlyRows[number]) => row.freezingLevel === null
       ? '--'
-      : row.freezingBelowGround ? snowText.surfaceShort : String(Math.round(row.freezingLevel));
+      : row.freezingBelowSeaLevel ? FREEZING_BELOW_SEA_LEVEL.replace(' ', '') : String(Math.round(row.freezingLevel));
   const inversionTitle = `${snowText.inversionHint}. ${snowText.inversionPrecip}.`;
 
   const getGustColor = (gust: number) => {
@@ -349,15 +349,11 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
                                 </div>
                                 <span className="text-[10px] uppercase text-slate-400 font-bold tracking-widest">{t.minIso}</span>
                             </div>
-                            {minIsoRow?.freezingBelowGround ? (
-                                <div className="text-base sm:text-lg md:text-xl font-black text-slate-200 tracking-tight leading-tight">
-                                    {snowText.surface}
-                                </div>
-                            ) : (
                             <div className="text-xl sm:text-2xl md:text-3xl font-black text-slate-200 tracking-tighter">
-                                {minIsoRow && minIsoRow.freezingLevel !== null ? Math.round(minIsoRow.freezingLevel) : '--'}<span className="text-[10px] md:text-xs font-bold ml-1 text-slate-400">m</span>
+                                {minIsoRow && minIsoRow.freezingLevel !== null
+                                    ? (minIsoRow.freezingBelowSeaLevel ? FREEZING_BELOW_SEA_LEVEL : Math.round(minIsoRow.freezingLevel))
+                                    : '--'}<span className="text-[10px] md:text-xs font-bold ml-1 text-slate-400">m</span>
                             </div>
-                            )}
                          </div>
 
                          {/* INESTABILITAT (CAPE amb colors de perill) */}
@@ -447,7 +443,7 @@ export default function RegionalModelModal({ lat, lon, model, onClose, lang = 'c
 
                                                     <div className="hidden md:flex flex-col items-center justify-center w-14" title={row.freezingInversion ? inversionTitle : undefined}>
                                                         <span className="text-[10px] text-slate-400 font-mono font-bold mb-0.5 uppercase">{t.iso0}</span>
-                                                        <span className={`font-bold tabular-nums text-center ${row.freezingBelowGround ? 'text-[10px] leading-tight' : 'text-xs'} ${row.freezingInversion ? 'text-amber-300' : 'text-slate-300'}`}>{isoValue(row)}</span>
+                                                        <span className={`font-bold tabular-nums text-center text-xs ${row.freezingInversion ? 'text-amber-300' : 'text-slate-300'}`}>{isoValue(row)}</span>
                                                         {row.freezingInversion && <span className="text-[9px] font-black uppercase tracking-widest text-amber-300/80 leading-none mt-0.5">{snowText.inversionShort}</span>}
                                                     </div>
                                                 </div>

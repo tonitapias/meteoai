@@ -17,8 +17,8 @@ import { StatCard } from './AstroStatCard';
 import { useAstroModalShell } from '../hooks/useAstroModalShell';
 import type { ChartDataPoint } from './ForecastSection';
 import { buildSnowLevelWindow, SNOW_LEVEL_WINDOW_HOURS } from '../utils/snowLevelWindow';
-import { calculateSnowLevel, isFreezingLevelBelowGround } from '../utils/rules/winterRules';
-import { getSnowLevelText, isSnowAtAnyLevel } from '../utils/snowLevelText';
+import { calculateSnowLevel, isFreezingLevelBelowSeaLevel } from '../utils/rules/winterRules';
+import { FREEZING_BELOW_SEA_LEVEL, getSnowLevelText, isSnowAtAnyLevel } from '../utils/snowLevelText';
 
 interface SnowLevelModalProps {
   // Mateixa font que SnowLevelWidget al dashboard (calculations.currentFreezingLevel) —
@@ -27,8 +27,6 @@ interface SnowLevelModalProps {
   freezingLevel: number | null;
   /** Inversió ara (calculations.currentSnowInversion), el mateix que el giny. */
   snowInversion?: boolean;
-  /** Altitud del lloc (m): per dir "en superfície" quan la isoterma hi queda per sota. */
-  elevation?: number | null;
   chartDataFull: ChartDataPoint[];
   unit: WeatherUnit;
   onClose: () => void;
@@ -73,7 +71,7 @@ const STROKE = '#38bdf8';
 const SHEET_GRADIENT = 'from-sky-950/20 to-black/90';
 const SHEET_VARS = astroSheetVars(SHEET_GRADIENT);
 
-export default function SnowLevelModal({ freezingLevel, snowInversion = false, elevation = null, chartDataFull, unit, onClose, lang = 'ca' }: SnowLevelModalProps) {
+export default function SnowLevelModal({ freezingLevel, snowInversion = false, chartDataFull, unit, onClose, lang = 'ca' }: SnowLevelModalProps) {
   const safeLang: Language = T[lang] ? lang : 'ca';
   const t = T[safeLang];
   const snowText = getSnowLevelText(safeLang);
@@ -105,7 +103,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
     : typeof freezingLevel === 'number'
       ? calculateSnowLevel(freezingLevel)
       : (N > 0 ? windowEntries[0].snowLevel : null);
-  const freezingBelowGround = isFreezingLevelBelowGround(freezingLevel, typeof elevation === 'number' ? elevation : 0);
+  const freezingBelowSeaLevel = isFreezingLevelBelowSeaLevel(freezingLevel);
 
   // --- Scrub horitzontal (mateix patró RAF que la resta de modals experts) ---
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
@@ -303,7 +301,7 @@ export default function SnowLevelModal({ freezingLevel, snowInversion = false, e
                 <div className="flex flex-col items-center sm:items-start gap-2 flex-1">
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-500/20 bg-black/40 w-fit">
                     <Thermometer className="w-3.5 h-3.5 text-sky-300" />
-                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {freezingBelowGround ? snowText.surface.toLowerCase() : `${toDisplay(freezingLevel)} ${unitLabel.toLowerCase()}`}</span>
+                    <span className="text-xs font-bold text-sky-100">{t.freezingSub}: {freezingBelowSeaLevel ? FREEZING_BELOW_SEA_LEVEL : toDisplay(freezingLevel)} {unitLabel.toLowerCase()}</span>
                   </div>
                 </div>
               )}
