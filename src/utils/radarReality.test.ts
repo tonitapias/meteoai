@@ -1,7 +1,7 @@
 // src/utils/radarReality.test.ts
 // L'avís "el radar veu pluja que la previsió no té": intensitat, extensió (rainFractionAround) i la pluja que s'ha avançat.
 import { describe, it, expect } from 'vitest';
-import { firstForecastRainHour, radarRainIntensity, rainExtent } from './radarReality';
+import { firstForecastRainHour, isRadarRainConfirmed, radarNowWeatherCode, radarRainIntensity, rainExtent } from './radarReality';
 import { kmPerTilePixel, rainFractionAround } from './radarSampling';
 
 describe('radarRainIntensity', () => {
@@ -90,5 +90,54 @@ describe('kmPerTilePixel', () => {
         const km = kmPerTilePixel(42, 8);
         expect(km).toBeCloseTo(0.227, 2);
         expect(Math.round(10 / km)).toBe(44);
+    });
+});
+
+describe('isRadarRainConfirmed', () => {
+    it('cal pluja (0,5 mm/h) a les dues darreres imatges: un eco solt no canvia la icona', () => {
+        expect(isRadarRainConfirmed(false, 2.7, 1.3)).toBe(true);
+        expect(isRadarRainConfirmed(false, 2.7, 0)).toBe(false);
+        expect(isRadarRainConfirmed(false, 2.7, null)).toBe(false);
+        expect(isRadarRainConfirmed(false, 0.3, 2.7)).toBe(false);
+    });
+
+    it('un cop confirmada, s\'hi queda mentre la darrera en vegi almenys 0,2 mm/h (sense parpelleig)', () => {
+        expect(isRadarRainConfirmed(true, 0.3, null)).toBe(true);
+        expect(isRadarRainConfirmed(true, 2.7, 0)).toBe(true);
+        expect(isRadarRainConfirmed(true, 0.15, 2.7)).toBe(false);
+    });
+});
+
+describe('radarNowWeatherCode', () => {
+    // Lluny de la isoterma (pluja): 12 °C a 100 m amb la isoterma a 2.500 m.
+    const rain = (mm: number, fraction: number | null) => radarNowWeatherCode(mm, fraction, 12, 2500, 100);
+
+    it('pluja amb la intensitat de l\'avís: feble, moderada, forta', () => {
+        expect(rain(0.8, 1)).toBe(61);
+        expect(rain(2.7, 1)).toBe(63);
+        expect(rain(11.5, 1)).toBe(65);
+        // Entre ruixat local i zona àmplia, pluja.
+        expect(rain(0.8, 0.45)).toBe(61);
+        expect(rain(0.8, null)).toBe(61);
+    });
+
+    it('un ruixat aïllat és un ruixat', () => {
+        expect(rain(0.8, 0.1)).toBe(80);
+        expect(rain(2.7, 0.1)).toBe(81);
+        expect(rain(11.5, 0.1)).toBe(82);
+    });
+
+    it('neu i aiguaneu amb la regla de la neu del motor, amb la mateixa intensitat', () => {
+        expect(radarNowWeatherCode(0.8, 1, -8, 1500, 3143)).toBe(71);
+        expect(radarNowWeatherCode(2.7, 0.1, -8, 1500, 3143)).toBe(73);
+        expect(radarNowWeatherCode(11.5, 1, 1.5, 1400, 1500)).toBe(75);
+        expect(radarNowWeatherCode(0.8, 1, 3, 1350, 1200)).toBe(68);
+        expect(radarNowWeatherCode(2.7, 1, 3, 1350, 1200)).toBe(69);
+    });
+
+    it('amb inversió, o sense temperatura o isoterma, la icona no es toca', () => {
+        expect(radarNowWeatherCode(2.7, 1, -7, 1610, 83)).toBeNull();
+        expect(radarNowWeatherCode(2.7, 1, null, 2500, 100)).toBeNull();
+        expect(radarNowWeatherCode(2.7, 1, 12, null, 100)).toBeNull();
     });
 });

@@ -12,9 +12,13 @@ import type { AirQualityData } from '../types/weather';
 
 const AROME_MODEL = REGIONAL_MODELS.find(m => m.id === 'AROME_HD')!;
 
-// Mocks
+// Mocks (la icona anota amb quin codi es pinta)
+const iconCodes = vi.hoisted(() => [] as Array<number | null>);
 vi.mock('./WeatherIcons', () => ({
-  getWeatherIcon: () => <div data-testid="weather-icon">ICON</div>,
+  getWeatherIcon: (code: number | null) => {
+    iconCodes.push(code);
+    return <div data-testid="weather-icon">ICON</div>;
+  },
   LivingIcon: ({ children }: { children: React.ReactNode }) => <div>{children}</div>
 }));
 
@@ -190,6 +194,31 @@ describe('CurrentWeather Component', () => {
     });
     
     expect(activeBadge.length).toBe(0);
+  });
+
+  describe('el radar veu precipitació que la previsió no té (radarCode)', () => {
+    const renderWith = (radarCode: number | null) => {
+      mockedUsePreferences.mockReturnValue(createMockPrefs('C', 'ca'));
+      iconCodes.length = 0;
+      return render(
+        <CurrentWeather data={mockData} effectiveCode={1} radarCode={radarCode} unit="C" lang="ca" isFavorite={false}
+          onToggleFavorite={() => {}} onShowRadar={() => {}} onShowRegionalModel={() => {}} aqiData={null} />
+      );
+    };
+
+    it('la icona i l\'etiqueta són les del radar, amb la marca (i l\'explicació al títol)', () => {
+      renderWith(61);
+      expect(iconCodes[iconCodes.length - 1]).toBe(61);
+      const mark = screen.getByTitle('Ho diu el radar: la previsió no hi posa precipitació ara.');
+      expect(mark).toHaveTextContent('· radar');
+      expect(mark.parentElement).toHaveTextContent(/^Pluja feble · radar$/);
+    });
+
+    it('sense, les de la previsió i sense marca', () => {
+      renderWith(null);
+      expect(iconCodes[iconCodes.length - 1]).toBe(1);
+      expect(screen.queryByText(/· radar/)).toBeNull();
+    });
   });
 
   describe("avís d'aerosols (pols/partícules)", () => {

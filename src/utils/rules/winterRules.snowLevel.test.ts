@@ -1,6 +1,6 @@
 // Cota de neu i isoterma amb el terra glaçat: casos reals de Kíev (169 m) i Bucarest (83 m), 30-11 i 2/3-12-2026.
 import { describe, it, expect } from 'vitest';
-import { calculateSnowLevel, isFreezingLevelBelowSeaLevel, isSnowLevelInversion, resolveSnowLevel } from './winterRules';
+import { calculateSnowLevel, isFreezingLevelBelowSeaLevel, isSnowLevelInversion, resolveSnowLevel, surfacePrecipType } from './winterRules';
 
 describe('cota de neu amb el terra glaçat', () => {
     describe('isoterma negativa (ICON l\'extrapola: -50 a -250 m a Kíev)', () => {
@@ -49,5 +49,26 @@ describe('cota de neu amb el terra glaçat', () => {
             expect(isSnowLevelInversion(null, 169, -7)).toBe(false);
             expect(resolveSnowLevel(undefined, 169, -7)).toBeNull();
         });
+    });
+});
+
+// Què cau si el radar veu precipitació que la previsió no té: la regla de la neu del motor (determineSnowCode).
+describe('surfacePrecipType', () => {
+    it('lluny de la isoterma, pluja', () => {
+        expect(surfacePrecipType(12, 2500, 100)).toBe('rain');
+        expect(surfacePrecipType(3, 1200, 100)).toBe('rain');
+    });
+    it('entre 1 i 4 °C amb la isoterma a menys de 300 m per sobre del lloc: aiguaneu (la neu es fon en part en baixar)', () => {
+        expect(surfacePrecipType(3, 1350, 1200)).toBe('sleet');
+    });
+    it('amb la isoterma per sota del lloc, neu encara que faci més d\'1 °C', () => {
+        expect(surfacePrecipType(1.5, 1400, 1500)).toBe('snow');
+    });
+    it('fins a 1 °C, neu (Pica d\'Estats, 23-11-2026: -8 °C)', () => {
+        expect(surfacePrecipType(-8, 1500, 3143)).toBe('snow');
+        expect(surfacePrecipType(0.5, 900, 800)).toBe('snow');
+    });
+    it('amb inversió no es pot dir (Bucarest, 2/3-12-2026: -7 °C a 83 m i la isoterma a 1.610 m)', () => {
+        expect(surfacePrecipType(-7, 1610, 83)).toBe('inversion');
     });
 });

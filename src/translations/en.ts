@@ -530,6 +530,8 @@ export const en = {
 
   globalModelBadge: "Global model",
   globalModelHint: "No high-resolution model covers this place: the forecast comes from the global models.",
+  radarSourceMark: "radar",
+  radarSourceHint: "From the radar: the forecast has no precipitation here right now.",
 
   moonPhases: {
     new: "New Moon",

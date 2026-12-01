@@ -530,6 +530,8 @@ export const fr = {
 
   globalModelBadge: "Modèle global",
   globalModelHint: "Aucun modèle haute résolution ne couvre ce lieu : la prévision vient des modèles globaux.",
+  radarSourceMark: "radar",
+  radarSourceHint: "D'après le radar : la prévision n'en annonce pas ici pour l'instant.",
 
   moonPhases: {
     new: "Nouvelle Lune",

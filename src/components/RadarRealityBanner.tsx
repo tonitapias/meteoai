@@ -6,9 +6,12 @@
 // Abans deia sempre "el model no preveu" i "pot ser un xàfec molt localitzat": el 18-11-2026 a Sant Feliu Sasserra
 // la previsió esperava la pluja a la 01:00 i el radar la veia en tot el voltant.
 // Blau, com l'altre avís del radar (RadarNowcastBanner): és informació, no un perill.
+// També és qui llegeix el radar per a la icona de la targeta d'Ara (onReading): així el codi del radar continua arribant
+// amb el chunk d'aquest avís, i no amb el del tauler.
+import { useEffect } from 'react';
 import { CloudRain, CloudSnow } from 'lucide-react';
 import { useRadarRealityCheck } from '../hooks/useRadarRealityCheck';
-import { firstForecastRainHour, radarRainIntensity, rainExtent, type RadarRainIntensity, type RainExtent } from '../utils/radarReality';
+import { firstForecastRainHour, radarRainIntensity, rainExtent, type RadarNowReading, type RadarRainIntensity, type RainExtent } from '../utils/radarReality';
 import { Language } from '../translations';
 import type { NowcastKind } from '../utils/nowcastKind';
 
@@ -19,8 +22,13 @@ interface RadarRealityBannerProps {
     /** La sèrie horària a partir de l'hora actual (chartData24h). */
     forecastHours?: ReadonlyArray<{ time: string; precip: number | null }>;
     lang: Language;
-    /** Què cau (utils/nowcastKind.ts): pluja, neu o qualsevol de les dues. Sense, pluja. */
+    /** Què cau ara (utils/nowcastKind.ts, precipWordNow): pluja, neu o qualsevol de les dues. Sense, pluja. */
     kind?: NowcastKind;
+    /**
+     * La pluja que el radar veu de manera continuada (confirmada) i la previsió no té, o null: la targeta d'Ara en treu la
+     * icona (radarNowWeatherCode). Ha de ser estable (p. ex. el setter d'un useState).
+     */
+    onReading?: (reading: RadarNowReading | null) => void;
 }
 
 interface LocalUIText {
@@ -180,8 +188,14 @@ const KIND_TEXTS: Record<Exclude<NowcastKind, 'rain'>, Record<Language, KindText
     }
 };
 
-export default function RadarRealityBanner({ lat, lon, modelMmPerHourNow, forecastHours, lang, kind = 'rain' }: RadarRealityBannerProps) {
-    const { hasDiscrepancy, radarMmPerHour, rainFraction } = useRadarRealityCheck(lat, lon, modelMmPerHourNow);
+export default function RadarRealityBanner({ lat, lon, modelMmPerHourNow, forecastHours, lang, kind = 'rain', onReading }: RadarRealityBannerProps) {
+    const { hasDiscrepancy, confirmed, radarMmPerHour, rainFraction } = useRadarRealityCheck(lat, lon, modelMmPerHourNow);
+    const forIcon = hasDiscrepancy && confirmed;
+    useEffect(() => {
+        onReading?.(forIcon ? { mmPerHour: radarMmPerHour, rainFraction } : null);
+    }, [onReading, forIcon, radarMmPerHour, rainFraction]);
+    // Si l'avís es desmunta, la targeta torna a la previsió.
+    useEffect(() => () => onReading?.(null), [onReading]);
     const base = LOCAL_UI_TEXTS[lang] || LOCAL_UI_TEXTS.ca;
     const ui: LocalUIText = kind === 'rain' ? base : { ...base, ...(KIND_TEXTS[kind][lang] || KIND_TEXTS[kind].ca) };
     const Icon = kind === 'snow' ? CloudSnow : CloudRain;

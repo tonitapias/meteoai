@@ -1,8 +1,23 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.71.0...v3.72.0](https://github.com/tonitapias/meteoai/compare/v3.71.0...v3.72.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.72.0...v3.73.0](https://github.com/tonitapias/meteoai/compare/v3.72.0...v3.73.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 📡 Novetats de la v3.73.0: la icona d'ara, també amb el radar
+
+- **La icona d'ara diu el que veu el radar.** Quan el radar veu precipitació al lloc i la previsió no en porta, la targeta d'Ara ja no diu «Cel cobert» al costat de l'avís «Pluja no prevista»: la icona i l'etiqueta passen a la pluja, l'aiguaneu o la neu que cau, amb la intensitat de l'avís (feble, moderada o forta), «Ruixats» si és un ruixat local i la marca «· radar». Només quan el radar la veu a les dues darreres imatges (uns 10 minuts), no per un eco solt. El fons, l'anàlisi de la IA i la columna «Ara» de les 24 hores continuen dient la previsió.
+- **Sense anar i venir.** Un cop el radar hi veu la pluja, la icona i l'avís s'hi queden mentre el radar en vegi una mica (0,2 mm/h): una imatge més feble ja no fa desaparèixer l'avís per tornar-lo a mostrar deu minuts després.
+- **Pluja, aiguaneu o neu, amb la isoterma.** El radar no distingeix la pluja de la neu. Quan la previsió no hi posa res, els avisos del radar ho decidien només amb la temperatura; ara fan servir la regla de les icones de tota l'app: la temperatura, la isoterma de 0 °C i l'altitud del lloc. A 1.200 m, amb 3 °C i la isoterma a 1.350 m, abans deien «pluja»; ara, «pluja o neu», i la icona, aiguaneu.
+- **Amb inversió, la icona no canvia.** Quan a terra glaça i més amunt fa més calor, el que cau sol ser pluja que es glaça en tocar terra, però també pot ser neu: la icona es queda com estava i l'avís diu «pluja o neu».
+- Als quatre idiomes.
+
+## 🛠️ Millores publicades entre la v3.72.0 i la v3.73.0
+
+- **La cota de neu i la isoterma ja no mostren xifres inventades.** Quan a terra glaça i més amunt fa més calor, la cota de neu diu que no es pot calcular (i que, si hi precipita, sovint és pluja que es glaça en tocar terra) en lloc d'una xifra per sobre del lloc. La isoterma negativa surt com a «< 0 m», la cota de 0 m com a «A qualsevol cota», i ja no hi ha 300 m ni 2.500 m posats per omplir quan el model no en dona.
+- **Els punts clau i els avisos diuen el perill, no què s'ha de fer.**
+- **Durant els partits de futbol, la IA, els avisos, els llamps i el satèl·lit arriben igualment.** Algunes operadores bloquegen les adreces de Cloudflare durant els partits; ara l'app hi arriba per una altra adreça.
+- **La Foto NASA ja no pinta de negre els pols:** on encara és de nit polar, s'hi veu el mapa de fons.
 
 ## ⏳ Novetats de la v3.72.0: l'anàlisi de la IA, sense text provisional
 

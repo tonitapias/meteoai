@@ -143,3 +143,22 @@ export const isSnowLevelInversion = (freezingLevel: unknown, elevation: number, 
  */
 export const resolveSnowLevel = (freezingLevel: unknown, elevation: number, temp2m: unknown): number | null =>
     isSnowLevelInversion(freezingLevel, elevation, temp2m) ? null : calculateSnowLevel(freezingLevel);
+/** Què arriba a terra si hi precipita: pluja, aiguaneu, neu o, amb inversió, no es pot dir (surfacePrecipType). */
+export type SurfacePrecipType = 'rain' | 'sleet' | 'snow' | 'inversion';
+
+/**
+ * Què arribaria a terra si ara hi precipités, quan la precipitació no la porta el model (el radar veu pluja que la
+ * previsió no té, i el radar no distingeix la pluja de la neu): la mateixa regla que converteix la pluja del model en neu
+ * o aiguaneu (determineSnowCode), amb la temperatura a 2 m, la isoterma 0 °C i l'altitud del lloc. Així la icona d'ara i
+ * els avisos del radar diuen el mateix que la Previsió, les 24 hores i el giny de la cota.
+ * 'inversion' (isSnowLevelInversion): la regla hi diria neu, però en aquestes hores el que s'observa sobretot és pluja
+ * que es glaça en tocar terra (62 %, i neu el 20 %: 45 aeroports europeus, hivern 2025-26), i sense el diagnòstic del
+ * model no es pot saber quina de les dues és.
+ */
+export const surfacePrecipType = (temp: number, freezingLevel: number, elevation: number): SurfacePrecipType => {
+    if (isSnowLevelInversion(freezingLevel, elevation, temp)) return 'inversion';
+    const code = determineSnowCode(61, temp, freezingLevel, elevation, 0);
+    if (isSnowCode(code)) return 'snow';
+    if (isSleetCode(code)) return 'sleet';
+    return 'rain';
+};

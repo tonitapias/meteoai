@@ -9,8 +9,8 @@ vi.mock('../hooks/useRadarRealityCheck', () => ({ useRadarRealityCheck: () => st
 
 import RadarRealityBanner from './RadarRealityBanner';
 
-const radar = (radarMmPerHour: number, rainFraction: number | null, hasDiscrepancy = true): RadarRealityStatus =>
-    ({ radarDbz: 30, radarMmPerHour, rainFraction, hasDiscrepancy });
+const radar = (radarMmPerHour: number, rainFraction: number | null, hasDiscrepancy = true, confirmed = false): RadarRealityStatus =>
+    ({ radarDbz: 30, radarMmPerHour, rainFraction, confirmed, hasDiscrepancy });
 
 // Sant Feliu Sasserra, 18-11-2026 a les 23:13 (AROME HD).
 const RAIN_AT_1 = [
@@ -88,6 +88,28 @@ describe('RadarRealityBanner', () => {
         expect(screen.getByText('Rain or snow has come early')).toBeTruthy();
         rerender(<RadarRealityBanner modelMmPerHourNow={0} forecastHours={RAIN_AT_1} lang="fr" kind="snow" />);
         expect(screen.getByText('La neige est en avance')).toBeTruthy();
+    });
+
+    // La icona de la targeta d'Ara: només amb la pluja confirmada (dues imatges) i que la previsió no té.
+    it('passa a la targeta la pluja confirmada que la previsió no té; si no, null', () => {
+        const onReading = vi.fn();
+        status.value = radar(2.7, 0.1, true, true);
+        const { rerender, unmount } = render(<RadarRealityBanner modelMmPerHourNow={0} forecastHours={DRY} lang="ca" onReading={onReading} />);
+        expect(onReading).toHaveBeenLastCalledWith({ mmPerHour: 2.7, rainFraction: 0.1 });
+
+        status.value = radar(2.7, 0.1, true, false);
+        rerender(<RadarRealityBanner modelMmPerHourNow={0} forecastHours={DRY} lang="ca" onReading={onReading} />);
+        expect(onReading).toHaveBeenLastCalledWith(null);
+
+        status.value = radar(2.7, 0.1, false, true);
+        rerender(<RadarRealityBanner modelMmPerHourNow={1} forecastHours={DRY} lang="ca" onReading={onReading} />);
+        expect(onReading).toHaveBeenLastCalledWith(null);
+
+        status.value = radar(2.7, 0.1, true, true);
+        rerender(<RadarRealityBanner modelMmPerHourNow={0} forecastHours={DRY} lang="ca" onReading={onReading} />);
+        expect(onReading).toHaveBeenLastCalledWith({ mmPerHour: 2.7, rainFraction: 0.1 });
+        unmount();
+        expect(onReading).toHaveBeenLastCalledWith(null);
     });
 
 });
