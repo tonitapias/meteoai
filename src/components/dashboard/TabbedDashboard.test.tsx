@@ -1,23 +1,29 @@
 // La taula de verificació giny → pestanya, com a test: tot el que surt a la vista completa d'avui ha de sortir en
 // alguna pestanya (i en la que toca). Els ginys es substitueixen per marques: aquí només es prova la composició.
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { TRANSLATIONS } from '../../translations';
 import { ALL_DETAIL_WIDGETS } from '../detailWidgetIds';
 
 // Cada marca compta quantes vegades s'ha muntat (per veure que canviar de pestanya no torna a muntar res). Les
 // importacions només es fan servir quan la marca es pinta, ja després d'importar-les.
-const { mounts, renders, stub } = vi.hoisted(() => {
+const { mounts, renders, stub, bannerReading } = vi.hoisted(() => {
     const mounts: Record<string, number> = {};
     // I quantes vegades s'ha renderitzat (un efecte sense dependències corre després de cada render).
     const renders: Record<string, number> = {};
-    const stub = (name: string) => function Stub() {
+    // La targeta d'Ara mostra el codi del radar que rep (data-radar-code); l'avís del radar, quin tipus de precipitació
+    // diu (data-kind) i, si n'hi ha, passa a la targeta aquesta lectura (onReading).
+    const bannerReading: { value: { mmPerHour: number; rainFraction: number | null } | null } = { value: null };
+    type StubProps = { radarCode?: number | null; kind?: string; onReading?: (r: unknown) => void };
+    const stub = (name: string) => function Stub(props: StubProps) {
         useEffect(() => { mounts[name] = (mounts[name] ?? 0) + 1; }, []);
         useEffect(() => { renders[name] = (renders[name] ?? 0) + 1; });
-        return <div data-testid={name} />;
+        const { onReading } = props;
+        useEffect(() => { if (bannerReading.value) onReading?.(bannerReading.value); }, [onReading]);
+        return <div data-testid={name} data-radar-code={props.radarCode ?? undefined} data-kind={props.kind} />;
     };
-    return { mounts, renders, stub };
+    return { mounts, renders, stub, bannerReading };
 });
 
 vi.mock('../CurrentWeather', () => ({ default: stub('CurrentWeather') }));
@@ -389,5 +395,46 @@ describe('TabbedDashboard → historial (enrere i endavant)', () => {
         expect(selected()).toBe('Ara');
         expect(window.history.length).toBe(start);
         expect(tabParam()).toBeNull();
+    });
+});
+
+// --- La icona d'Ara quan el radar veu precipitació confirmada que la previsió no té (utils/radarReality.ts) ------------
+describe('TabbedDashboard → la icona d\'Ara amb el radar', () => {
+    beforeEach(() => {
+        window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+        bannerReading.value = { mmPerHour: 0.8, rainFraction: 1 };
+    });
+    afterEach(() => { bannerReading.value = null; });
+
+    // La temperatura d'ara, la isoterma amb què decideix el motor i l'altitud.
+    const place = (temp: number, codeFreezingLevel: number, elevation: number) => {
+        const base = makeController({ latitude: 42.5, longitude: 1.5 });
+        return {
+            ...base,
+            state: {
+                ...base.state,
+                weatherData: { ...base.state.weatherData, elevation, current: { ...base.state.weatherData.current, temperature_2m: temp } },
+                calculations: { ...base.state.calculations, currentCodeFreezingLevel: codeFreezingLevel },
+            },
+        } as unknown as Controller;
+    };
+    const card = () => screen.getByTestId('CurrentWeather');
+
+    it('lluny de la isoterma, la targeta diu pluja feble (61), i l\'avís, pluja', async () => {
+        render(ui(place(12, 2500, 100)));
+        await waitFor(() => expect(card().getAttribute('data-radar-code')).toBe('61'));
+        expect((await screen.findByTestId('RadarRealityBanner')).getAttribute('data-kind')).toBe('rain');
+    });
+
+    it('amb la isoterma per sota del lloc, neu (71), i l\'avís, neu', async () => {
+        render(ui(place(-2, 200, 1000)));
+        await waitFor(() => expect(card().getAttribute('data-radar-code')).toBe('71'));
+        expect((await screen.findByTestId('RadarRealityBanner')).getAttribute('data-kind')).toBe('snow');
+    });
+
+    it('amb inversió, la icona no es toca, i l\'avís diu pluja o neu', async () => {
+        render(ui(place(-7, 1610, 83)));
+        expect((await screen.findByTestId('RadarRealityBanner')).getAttribute('data-kind')).toBe('mixed');
+        expect(card().getAttribute('data-radar-code')).toBeNull();
     });
 });

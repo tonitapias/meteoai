@@ -23,6 +23,12 @@ import { localizeCountryName } from '../utils/countryName';
 interface CurrentWeatherProps {
   data: ExtendedWeatherData;
   effectiveCode: number | null;
+  /**
+   * El tipus de temps d'ara segons el radar, quan el radar veu precipitació confirmada que la previsió no té
+   * (radarNowWeatherCode): mana sobre effectiveCode a la icona i a l'etiqueta, que porta la marca del radar. Només aquí:
+   * la resta de l'app (fons, IA, 24 hores...) continua amb la previsió.
+   */
+  radarCode?: number | null;
   /** % efectiu de núvols d'"ara": tria la variant "molt ennuvolat" de la icona i de l'etiqueta. */
   effectiveCloudCover?: number | null;
   unit: WeatherUnit;
@@ -67,12 +73,14 @@ const isSafeObject = (obj: unknown): obj is Record<string, unknown> => {
 };
 
 export default function CurrentWeather(props: CurrentWeatherProps) {
+  const fromRadar = typeof props.radarCode === 'number';
+  const shownCode = fromRadar ? props.radarCode as number : props.effectiveCode;
   const weather = useCurrentWeatherLogic({
     data: props.data,
     unit: props.unit,
     lang: props.lang,
     shiftedNow: props.shiftedNow,
-    effectiveCode: props.effectiveCode,
+    effectiveCode: shownCode,
     effectiveCloudCover: props.effectiveCloudCover,
   });
   const isWide = useMinWidth('(min-width: 768px)');
@@ -135,7 +143,7 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
   const renderWeatherIcon = (compact: boolean) => (
     <div className="drop-shadow-[0_0_30px_rgba(99,102,241,0.4)] md:drop-shadow-[0_0_40px_rgba(99,102,241,0.3)] transition-transform duration-700 hover:scale-105 relative z-20">
       {getWeatherIcon(
-        props.effectiveCode,
+        shownCode,
         compact ? 'w-24 h-24 sm:w-28 sm:h-28' : 'w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56',
         Boolean(weather.meta.isDay),
         0, // probabilitat de pluja (visualment 0 aquí ja que la principal mana sobre el precipAmt)
@@ -160,6 +168,7 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
       max={parseMetric(weather.temps.max)}
       min={parseMetric(weather.temps.min)}
       weatherLabel={weather.visuals.weatherLabel as string}
+      labelSource={fromRadar ? { text: uiText.radarSourceMark, title: uiText.radarSourceHint } : null}
       statusColor={weather.visuals.statusColor as string}
       advisoryLabel={advisoryLabel}
       advisoryValue={advisoryValue}

@@ -35,8 +35,9 @@ import { AIInsightsSkeleton } from '../AIInsightsSkeleton';
 import { HighlightsRow } from './HighlightsRow';
 import { PanelPlaceLine } from './PanelPlaceLine';
 import { isSleetCode, isSnowCode } from '../../utils/rules/winterRules';
-import { nowcastPrecipKind } from '../../utils/nowcastKind';
+import { nowcastPrecipKind, precipWordNow } from '../../utils/nowcastKind';
 import { skyKindOfCode } from '../../utils/daySky';
+import { radarNowWeatherCode, type RadarNowReading } from '../../utils/radarReality';
 
 const Forecast24h = lazy(() => import('../Forecast24h'));
 const AIInsights = lazy(() => import('../AIInsights'));
@@ -72,8 +73,19 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
     // El fenomen gros del dia a «Extrems del planeta» (si n'hi ha): una petició diferida, uns segons després de pintar la previsió.
     const planetHeadline = usePlanetHeadline(!!current, flags.lang);
     const nowMs = state.now.getTime();
-    // Els dos avisos del radar diuen pluja, neu o totes dues amb el cel previst i la temperatura d'ara (utils/nowcastKind.ts).
-    const radarPrecipKind = nowcastPrecipKind(calculations.daySky, calculations.shiftedNow ?? state.now, current?.temperature_2m ?? null);
+    // Els avisos del radar diuen pluja, neu o totes dues (utils/nowcastKind.ts): el que comença, amb el cel previst per a
+    // les properes hores; el que ja cau, amb la regla de la neu d'ara (temperatura, isoterma i altitud), la mateixa que
+    // tria la icona de la targeta quan la pluja la veu el radar i no la previsió.
+    const elevation = typeof weatherData?.elevation === 'number' ? weatherData.elevation : 0;
+    const nowTemp = current?.temperature_2m ?? null;
+    const radarPrecipKind = nowcastPrecipKind(calculations.daySky, calculations.shiftedNow ?? state.now, nowTemp, calculations.currentCodeFreezingLevel, elevation);
+    const radarNowKind = precipWordNow(nowTemp, calculations.currentCodeFreezingLevel, elevation);
+    // El radar veu precipitació de manera continuada i la previsió no en porta ara (la lectura la fa RadarRealityBanner):
+    // la targeta en diu el tipus i la intensitat, amb la marca del radar. Amb inversió, no (radarNowWeatherCode).
+    const [radarReading, setRadarReading] = useState<RadarNowReading | null>(null);
+    const radarCode = radarReading
+        ? radarNowWeatherCode(radarReading.mmPerHour, radarReading.rainFraction, nowTemp, calculations.currentCodeFreezingLevel, elevation)
+        : null;
     // La previsió ja hi posa precipitació ara (previsió immediata, o el cel d'ara és de pluja, neu o tempesta).
     const nowSky = skyKindOfCode(calculations.effectiveWeatherCode);
     const modelPrecipNow = (calculations.minutelyPreciseData?.[0] ?? 0) > 0 || nowSky === 'rain' || nowSky === 'snow' || nowSky === 'storm';
@@ -120,6 +132,7 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
                     <CurrentWeather
                         data={weatherData}
                         effectiveCode={calculations.effectiveWeatherCode}
+                        radarCode={radarCode}
                         effectiveCloudCover={calculations.effectiveCloudCover}
                         unit={flags.unit}
                         lang={flags.lang}
@@ -169,7 +182,8 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
                             modelMmPerHourNow={(calculations.minutelyPreciseData?.[0] || 0) * 4}
                             forecastHours={calculations.chartData24h}
                             lang={flags.lang}
-                            kind={radarPrecipKind}
+                            kind={radarNowKind}
+                            onReading={setRadarReading}
                         />
                     </Suspense>
                     <Suspense fallback={null}>

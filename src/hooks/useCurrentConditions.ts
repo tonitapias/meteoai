@@ -72,10 +72,23 @@ export function useCurrentConditions(
   
   const currentCape = useMemo(() => getComparisonVal(weatherData?.hourly, 'cape', currentHourlyIndex) || 0, [weatherData, currentHourlyIndex]);
 
-  const effectiveWeatherCode = useMemo(() => {
+  // La isoterma amb què el motor decideix neu o pluja ara: la real o, si cap model en dona, la mateixa aproximació que
+  // fan servir les hores de l'evolució horària (resolveFreezingLevel). Només per decidir, no es mostra: la fan servir el
+  // codi d'ara i, quan el radar veu precipitació que la previsió no té, la icona i els avisos del radar (radarReality.ts).
+  const currentCodeFreezingLevel = useMemo<number | null>(() => {
       if (!weatherData?.current || !weatherData?.hourly) return null;
+      if (currentFreezingLevel !== null) return currentFreezingLevel;
       const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
-      
+      const hRaw = weatherData.hourly as Record<string, unknown>;
+      const currentRaw = weatherData.current as Record<string, unknown>;
+      const rawTemp = extractValidNum(currentRaw.temperature_2m) ?? extractValidArrayNum(hRaw.temperature_2m, currentHourlyIndex);
+      return resolveFreezingLevel(hRaw as HourlySeries, currentHourlyIndex, elevation, rawTemp, weatherData.hourlyComparison as HourlyComparison);
+  }, [weatherData, currentHourlyIndex, currentFreezingLevel]);
+
+  const effectiveWeatherCode = useMemo(() => {
+      if (!weatherData?.current || !weatherData?.hourly || currentCodeFreezingLevel === null) return null;
+      const elevation = typeof weatherData.elevation === 'number' ? weatherData.elevation : 0;
+
       // DOCTRINA RISC ZERO: Enriquiment de la telemetria
       // El node 'current' d'OpenMeteo sol venir sense CAPE, sense capes de núvols detallades i sense visibilitat.
       // Injectem les dades de l'array horari per donar-li a l'Orquestrador tot el context termodinàmic.
@@ -96,15 +109,10 @@ export function useCurrentConditions(
       } as unknown as StrictCurrentWeather;
 
       // Mateix filtre de pluja tropical que l'hora actual de l'evolució horària (vegeu utils/tropicalRainGate.ts).
-      // La isoterma per decidir neu o pluja: la real o, si cap model en dona, la mateixa aproximació que fan servir les
-      // hores de l'evolució horària (resolveFreezingLevel). Només per al codi: no es mostra enlloc.
-      const rawTemp = extractValidNum(currentRaw.temperature_2m) ?? extractValidArrayNum(hRaw.temperature_2m, idx);
-      const codeFreezingLevel = currentFreezingLevel
-          ?? resolveFreezingLevel(hRaw as HourlySeries, idx, elevation, rawTemp, weatherData.hourlyComparison as HourlyComparison);
-
-      return getRealTimeWeatherCode(enrichedCurrent, nowRatesMmPerHour, currentRainProbability, codeFreezingLevel, elevation,
+      // La isoterma per decidir neu o pluja: currentCodeFreezingLevel.
+      return getRealTimeWeatherCode(enrichedCurrent, nowRatesMmPerHour, currentRainProbability, currentCodeFreezingLevel, elevation,
           { tropicalRainGate: isTropicalRainGateHour(hRaw, idx) });
-  }, [weatherData, nowRatesMmPerHour, currentRainProbability, currentFreezingLevel, currentHourlyIndex, currentCape]);
+  }, [weatherData, nowRatesMmPerHour, currentRainProbability, currentCodeFreezingLevel, currentHourlyIndex, currentCape]);
 
   // % efectiu de núvols d'"ara" (mateixa font i ponderació que el codi de cel): serveix perquè la icona i
   // l'etiqueta triïn la variant "molt ennuvolat" amb el mateix valor que va decidir el codi.
@@ -149,7 +157,7 @@ export function useCurrentConditions(
   const barometricTrend = useMemo(() => ({ trend: 'steady', val: 0 }), []); 
 
   return {
-      minutelyPreciseData, currentRainProbability, currentFreezingLevel, currentSnowInversion,
+      minutelyPreciseData, currentRainProbability, currentFreezingLevel, currentCodeFreezingLevel, currentSnowInversion,
       effectiveWeatherCode, effectiveCloudCover, currentCape, weeklyExtremes, 
       currentDewPoint, reliability, barometricTrend
   };

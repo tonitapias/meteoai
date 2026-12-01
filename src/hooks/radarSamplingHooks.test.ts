@@ -91,6 +91,88 @@ describe('useRadarRealityCheck', () => {
     });
 });
 
+// La pluja "confirmada" (la que canvia la icona de la targeta d'Ara): a les dues darreres imatges, i s'hi queda mentre
+// la darrera en vegi una mica (isRadarRainConfirmed).
+describe('useRadarRealityCheck — pluja confirmada', () => {
+    // 15 dBZ ≈ 0,32 mm/h (entre els dos llindars) i 10 dBZ ≈ 0,15 mm/h (per sota de tots dos).
+    const MID: [number, number, number, number] = [0, 0, 247, 255];
+    const WEAK: [number, number, number, number] = [0, 156, 247, 255];
+    const frames = (...times: number[]) => ({ host: LW.host, radar: { past: times.map(t => ({ path: `/v2/radar/${t}`, time: t })), nowcast: [] } });
+    const use = (source: unknown) => { radar.data = { radarData: source, librewxrData: source }; };
+
+    it('pluja a les dues darreres imatges: confirmada (llegeix també la penúltima)', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/90/', WET);
+        pixels.byUrl.set('/v2/radar/100/', WET);
+        const { result } = renderHook(() => useRadarRealityCheck(41.98, 2.82, 0));
+        await waitFor(() => expect(result.current.confirmed).toBe(true));
+        expect(result.current.hasDiscrepancy).toBe(true);
+        expect(pixels.calls.some(u => u.includes('/v2/radar/90/512/8/'))).toBe(true);
+    });
+
+    it('només a la darrera: l\'avís sí, la confirmació no', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/100/', WET);
+        const { result } = renderHook(() => useRadarRealityCheck(41.98, 2.82, 0));
+        await waitFor(() => expect(result.current.hasDiscrepancy).toBe(true));
+        expect(pixels.calls).toHaveLength(2);
+        expect(result.current.confirmed).toBe(false);
+    });
+
+    it('sense pluja clara a la darrera, ni es llegeix la penúltima', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/90/', WET);
+        pixels.byUrl.set('/v2/radar/100/', MID);
+        const { result } = renderHook(() => useRadarRealityCheck(41.98, 2.82, 0));
+        await waitFor(() => expect(result.current.radarMmPerHour).toBeGreaterThan(0.2));
+        expect(pixels.calls).toHaveLength(1);
+        expect(result.current.confirmed).toBe(false);
+        expect(result.current.hasDiscrepancy).toBe(false);
+    });
+
+    it('confirmada, s\'hi queda amb una imatge més feble; per sota de 0,2 mm/h, ja no', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/90/', WET);
+        pixels.byUrl.set('/v2/radar/100/', WET);
+        const { result, rerender } = renderHook(() => useRadarRealityCheck(41.98, 2.82, 0));
+        await waitFor(() => expect(result.current.confirmed).toBe(true));
+
+        pixels.byUrl.set('/v2/radar/110/', MID);
+        use(frames(100, 110));
+        rerender();
+        await waitFor(() => expect(result.current.radarMmPerHour).toBeLessThan(0.5));
+        expect(result.current.confirmed).toBe(true);
+        expect(result.current.hasDiscrepancy).toBe(true);
+
+        pixels.byUrl.set('/v2/radar/120/', WEAK);
+        use(frames(110, 120));
+        rerender();
+        await waitFor(() => expect(result.current.radarMmPerHour).toBeLessThan(0.2));
+        expect(result.current.confirmed).toBe(false);
+        expect(result.current.hasDiscrepancy).toBe(false);
+    });
+
+    it('si la previsió ja hi porta pluja, confirmada però sense avís', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/90/', WET);
+        pixels.byUrl.set('/v2/radar/100/', WET);
+        const { result } = renderHook(() => useRadarRealityCheck(41.98, 2.82, 0.8));
+        await waitFor(() => expect(result.current.confirmed).toBe(true));
+        expect(result.current.hasDiscrepancy).toBe(false);
+    });
+
+    it('en canviar de lloc, la lectura de l\'anterior ja no val (ni per a la confirmació)', async () => {
+        use(frames(90, 100));
+        pixels.byUrl.set('/v2/radar/90/', WET);
+        pixels.byUrl.set('/v2/radar/100/', WET);
+        const { result, rerender } = renderHook(({ lat, lon }) => useRadarRealityCheck(lat, lon, 0), { initialProps: { lat: 41.98, lon: 2.82 } });
+        await waitFor(() => expect(result.current.confirmed).toBe(true));
+        rerender({ lat: 40.42, lon: -3.7 });
+        expect(result.current.confirmed).toBe(false);
+        expect(result.current.hasDiscrepancy).toBe(false);
+    });
+});
+
 describe('useRadarNowcastTiming', () => {
     it('plou ara i la imatge següent no es pot llegir: no anuncia que la pluja s\'acaba', async () => {
         pixels.byUrl.set('/v2/radar/100/', WET);

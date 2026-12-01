@@ -7,6 +7,8 @@ interface MainTemperatureDisplayProps {
   max: number | null;
   min: number | null;
   weatherLabel: string;
+  /** D'on surt l'etiqueta quan no és de la previsió ("radar"), amb l'explicació al títol; null, de la previsió. */
+  labelSource?: { text: string; title: string } | null;
   statusColor: string;
   /** Avís d'aerosols (pols/partícules): nom de l'avís; null/absent si no n'hi ha. */
   advisoryLabel?: string | null;
@@ -21,7 +23,7 @@ interface MainTemperatureDisplayProps {
   aside?: ReactNode;
 }
 
-export const MainTemperatureDisplay = ({ temp, max, min, weatherLabel, statusColor, advisoryLabel, advisoryValue, advisoryTitle, aside }: MainTemperatureDisplayProps) => {
+export const MainTemperatureDisplay = ({ temp, max, min, weatherLabel, labelSource, statusColor, advisoryLabel, advisoryValue, advisoryTitle, aside }: MainTemperatureDisplayProps) => {
   // DOCTRINA RISC ZERO: Validació estricta numèrica per separar 0°C (Glaçada) de null (Sense Dades)
   const isValidTemp = typeof temp === 'number' && !isNaN(temp);
   const isValidMax = typeof max === 'number' && !isNaN(max);
@@ -66,6 +68,8 @@ export const MainTemperatureDisplay = ({ temp, max, min, weatherLabel, statusCol
                 <span className={`w-2 h-2 rounded-full transition-colors duration-500 ${isValidTemp ? statusColor : 'bg-slate-600'}`}></span>
                 <span className={`text-xs font-black uppercase tracking-wider transition-colors duration-500 ${isValidTemp ? 'text-white' : 'text-slate-400'}`}>
                     {weatherLabel}
+                    {/* Blau, com els avisos del radar. */}
+                    {labelSource && <span title={labelSource.title} className="font-bold text-sky-300"> · {labelSource.text}</span>}
                 </span>
             </div>
 

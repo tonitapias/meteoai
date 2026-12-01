@@ -537,6 +537,9 @@ export const ca = {
 
   globalModelBadge: "Model global",
   globalModelHint: "Aquí no arriba cap model d'alta resolució: la previsió surt dels models globals.",
+  // La marca de l'etiqueta de la targeta quan el tipus de temps el diu el radar (la previsió no hi porta precipitació ara).
+  radarSourceMark: "radar",
+  radarSourceHint: "Ho diu el radar: la previsió no hi posa precipitació ara.",
   
   moonPhases: {
     new: "Lluna Nova",

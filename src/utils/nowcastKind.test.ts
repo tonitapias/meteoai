@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nowcastPrecipKind } from './nowcastKind';
+import { nowcastPrecipKind, precipWordNow } from './nowcastKind';
 import type { SkyHour, SkyKind } from './daySky';
 
 const dayOf = (kinds: Record<number, SkyKind>): SkyHour[] =>
@@ -43,5 +43,36 @@ describe('nowcastPrecipKind — què caurà quan el radar diu que comença', () 
 
     it('sense dades, pluja (el que deia sempre)', () => {
         expect(nowcastPrecipKind(null, null, null)).toBe('rain');
+    });
+
+    it('sense precipitació a la previsió però amb isoterma, la regla de la neu del motor (no només la temperatura)', () => {
+        const sky = { '2026-11-23': dayOf({}) };
+        // 1.200 m, 3 °C, isoterma a 1.350 m: aiguaneu ("pluja o neu"); abans, amb 3 °C, pluja.
+        expect(nowcastPrecipKind(sky, at(2026, 11, 23, 10), 3, 1350, 1200)).toBe('mixed');
+        // 1.500 m, 1,5 °C, isoterma a 1.400 m (per sota del lloc): neu; abans, "pluja o neu".
+        expect(nowcastPrecipKind(sky, at(2026, 11, 23, 10), 1.5, 1400, 1500)).toBe('snow');
+    });
+
+    it('si la previsió hi porta precipitació, mana la previsió', () => {
+        const sky = { '2026-11-23': dayOf({ 11: 'rain' }) };
+        expect(nowcastPrecipKind(sky, at(2026, 11, 23, 10), 1.5, 1400, 1500)).toBe('rain');
+    });
+});
+
+describe('precipWordNow — què cau ara quan el radar ho veu i la previsió no', () => {
+    it('pluja, neu o aiguaneu amb la temperatura, la isoterma i l\'altitud', () => {
+        expect(precipWordNow(12, 2500, 100)).toBe('rain');
+        expect(precipWordNow(3, 1350, 1200)).toBe('mixed');
+        expect(precipWordNow(-8, 1500, 3143)).toBe('snow');
+    });
+
+    it('amb inversió, "pluja o neu": hi pot caure de tot (sobretot pluja que es glaça)', () => {
+        expect(precipWordNow(-7, 1610, 83)).toBe('mixed');
+    });
+
+    it('sense isoterma, la temperatura sola (com abans); sense temperatura, pluja', () => {
+        expect(precipWordNow(-3, null, 100)).toBe('snow');
+        expect(precipWordNow(1.5, null, 100)).toBe('mixed');
+        expect(precipWordNow(null, 1500, 100)).toBe('rain');
     });
 });
