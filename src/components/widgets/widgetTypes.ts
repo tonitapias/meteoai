@@ -24,6 +24,8 @@ export interface ChartDataPoint {
 export interface HourlyWidgetProps {
   data: ChartDataPoint[];
   lang: Language;
+  /** Obre la previsió hora a hora del model d'alta resolució: amb ell, el peu porta l'enllaç «Alta resolució ›». */
+  onOpenHighRes?: () => void;
 }
 
 export interface VisibilityWidgetProps {

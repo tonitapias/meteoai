@@ -1,4 +1,4 @@
-import { Clock, CloudOff } from 'lucide-react';
+import { ChevronRight, Clock, CloudOff } from 'lucide-react';
 import { HourlyWidgetProps } from './widgetTypes';
 import { getTrans } from './widgetHelpers';
 import { MATRIX_BG } from './widgetStyles';
@@ -13,7 +13,7 @@ const STRIP_TEXT = {
   fr: { legend: '% probabilité · mm quantité', legendSnow: '% probabilité · cm neige', legendBoth: '% probabilité · mm pluie · cm neige', noData: 'PAS DE DONNÉES' },
 } as const;
 
-export const HourlyForecastWidget = ({ data, lang }: HourlyWidgetProps) => {
+export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidgetProps) => {
   const stripText = STRIP_TEXT[lang as keyof typeof STRIP_TEXT] ?? STRIP_TEXT.ca;
   const showLegend = Array.isArray(data) && data.some(h => typeof h.precipText === 'string' && h.precipText !== '');
   const texts = Array.isArray(data) ? data.map(h => (typeof h.precipText === 'string' ? h.precipText : '')) : [];
@@ -27,6 +27,7 @@ export const HourlyForecastWidget = ({ data, lang }: HourlyWidgetProps) => {
       typeof t.hourlyEvolution === 'string' ? t.hourlyEvolution :
       typeof t.hourlyForecast === 'string' ? t.hourlyForecast : 
       "EVOLUCIÓ 24H";
+  const highResLink = getTrans(lang).regionalHourly.link;
 
   // RISC ZERO DEFINITIU: Si la matriu 'data' no existeix, està mal formada, o ve com a 'null'
   // des de l'API, tallem l'execució abans que un .map() ens pugui causar un crash a producció.
@@ -132,6 +133,23 @@ export const HourlyForecastWidget = ({ data, lang }: HourlyWidgetProps) => {
                 );
             })}
           </div>
+      )}
+
+      {/* Segon accés a la previsió hora a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara). Al
+          peu i no a la capçalera, que a 320 px ja fa dues línies (títol i llegenda); com «Tot el detall ›» d'Extrems
+          del planeta. */}
+      {hasValidData && onOpenHighRes && (
+        <div className="relative z-10 flex justify-end border-t border-white/[0.06] px-5">
+          <button
+            type="button"
+            onClick={onOpenHighRes}
+            aria-haspopup="dialog"
+            className="inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+          >
+            {highResLink}
+            <ChevronRight aria-hidden="true" className="w-4 h-4" />
+          </button>
+        </div>
       )}
     </div>
   );

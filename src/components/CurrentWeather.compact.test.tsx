@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import CurrentWeather from './CurrentWeather';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
+import { REGIONAL_MODELS } from '../constants/regionalModels';
 
 vi.mock('./WeatherIcons', () => ({
     getWeatherIcon: (_code: unknown, className: string) => <div data-testid="weather-icon" data-size={className} />,
@@ -62,13 +63,13 @@ describe('CurrentWeather → targeta compacta', () => {
         const props = {
             data, effectiveCode: 1, unit: 'C' as const, lang: 'ca' as const, isFavorite: false, onToggleFavorite: () => {},
             onShowRadar: () => {}, onShowRegionalModel: () => {}, aqiData: null,
-            activeRegionalModel: { label: 'AROME HD' } as never,
+            activeRegionalModel: REGIONAL_MODELS.find(m => m.id === 'AROME_HD')!,
         };
         const { rerender } = render(<CurrentWeather {...props} />);
         expect(screen.getByRole('button', { name: /radar/i })).toBeTruthy();
         rerender(<CurrentWeather {...props} hideRadarButton />);
         expect(screen.queryByRole('button', { name: /radar/i })).toBeNull();
-        expect(screen.getByRole('button', { name: /AROME HD/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Hora a hora AROME HD/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Afegir als favorits' })).toBeTruthy();
     });
 

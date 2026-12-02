@@ -530,6 +530,11 @@ export const en = {
 
   globalModelBadge: "Global model",
   globalModelHint: "No high-resolution model covers this place: the forecast comes from the global models.",
+  regionalHourly: {
+    title: "Hour by hour",
+    detail: "{model} · {km} km",
+    link: "High resolution"
+  },
   radarSourceMark: "radar",
   radarSourceHint: "From the radar: the forecast has no precipitation here right now.",
 
