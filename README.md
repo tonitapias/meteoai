@@ -81,7 +81,7 @@ Per reduir l'impacte dels microclimes, l'aplicació no confia en una sola font. 
 
 <div align="center">
   <img src="./public/screenshot-ai-card.png" alt="Anàlisi de la IA amb el motiu de l'avís" width="360" style="border-radius: 10px; box-shadow: 0 4px 15px rgba(56,189,248,0.2);">
-  <p><em>L'anàlisi de la IA per a les pròximes 6 hores (Kirkwall, Escòcia): sota el «Motiu», la ratxa màxima, l'hora i el llindar, calculats de les dades i no per la IA.</em></p>
+  <p><em>L'anàlisi de la IA per a les pròximes 6 hores (Tarifa, Andalusia): sota el «Motiu», la ratxa màxima, l'hora i el llindar, calculats de les dades i no per la IA.</em></p>
 </div>
 
 ### 3. Radar, Satèl·lit i Llamps
