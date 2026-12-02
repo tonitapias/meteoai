@@ -19,6 +19,7 @@ import { findNowIndex } from '../../utils/hourlyChartSeries';
 import { hoursOfDate } from '../../utils/dailyExtremes';
 import { generateHourlyChartData } from '../../utils/weatherMappers';
 import { isRegionalModelActive } from '../../constants/regionalModels';
+import { regionalModelInUse } from '../../utils/regionalModelInUse';
 import type { LocationMeta } from '../../types/weatherLogicTypes';
 import type { Language } from '../../translations';
 import CurrentWeather from '../CurrentWeather';
@@ -105,6 +106,10 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
 
     if (!weatherData) return null;
     const loc = weatherData.location as LocationMeta | undefined;
+    // La previsió hora a hora del model d'alta resolució (botó de la targeta i peu de les 24 hores): només si la previsió
+    // el fa servir de debò, com diu la capçalera de la targeta (vegeu utils/regionalModelInUse.ts).
+    const hdModel = regionalModelInUse(flags.activeRegionalModel, weatherData.current?.source);
+    const showHdModel = hdModel ? () => actions.setShowRegionalModel(true) : undefined;
 
     return (
         <>
@@ -144,7 +149,7 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
                         onShowRadar={() => actions.setShowRadar(true)}
                         onShowRegionalModel={() => actions.setShowRegionalModel(true)}
                         aqiData={state.aqiData}
-                        activeRegionalModel={flags.activeRegionalModel}
+                        activeRegionalModel={hdModel}
                         compact
                         hideRadarButton
                     />
@@ -213,7 +218,7 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
 
                 <div className="xl:col-span-3">
                     <Suspense fallback={<SectionSkeleton />}>
-                        <Forecast24h data={weatherData} lang={flags.lang} unit={flags.unit} />
+                        <Forecast24h data={weatherData} lang={flags.lang} unit={flags.unit} onShowRegionalModel={showHdModel} />
                     </Suspense>
                 </div>
             </div>

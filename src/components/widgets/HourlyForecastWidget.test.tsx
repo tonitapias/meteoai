@@ -1,6 +1,6 @@
 // src/components/widgets/HourlyForecastWidget.test.tsx
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { HourlyForecastWidget } from './HourlyForecastWidget';
 
 // Auditoria d'UX del 16/11/2026 (B6): "19H 96 %" i "20H 4 mm" a la mateixa franja, sense llegenda.
@@ -25,5 +25,33 @@ describe('HourlyForecastWidget — llegenda de la pluja', () => {
     it('sense cap xifra de pluja, no hi ha llegenda', () => {
         render(<HourlyForecastWidget lang="es" data={[hour('19H', ''), hour('20H', '')] as never} />);
         expect(screen.queryByText('% probabilidad · mm cantidad')).toBeNull();
+    });
+});
+
+// Segon accés a la previsió hora a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara).
+describe('HourlyForecastWidget — peu «Alta resolució ›»', () => {
+    it('amb el model d\'alta resolució, el peu porta l\'enllaç, que obre un diàleg', () => {
+        const open = vi.fn();
+        render(<HourlyForecastWidget lang="ca" data={[hour('19H', '')] as never} onOpenHighRes={open} />);
+        const link = screen.getByRole('button', { name: 'Alta resolució' });
+        expect(link.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(link.querySelector('svg.lucide-chevron-right')).not.toBeNull();
+        fireEvent.click(link);
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('en l\'idioma de l\'app', () => {
+        render(<HourlyForecastWidget lang="fr" data={[hour('19H', '')] as never} onOpenHighRes={() => {}} />);
+        expect(screen.getByRole('button', { name: 'Haute résolution' })).toBeTruthy();
+    });
+
+    it('sense model d\'alta resolució, cap enllaç', () => {
+        render(<HourlyForecastWidget lang="ca" data={[hour('19H', '')] as never} />);
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('sense dades a la tira, tampoc', () => {
+        render(<HourlyForecastWidget lang="ca" data={[]} onOpenHighRes={() => {}} />);
+        expect(screen.queryByRole('button')).toBeNull();
     });
 });
