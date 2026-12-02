@@ -1,8 +1,15 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.72.0...v3.73.0](https://github.com/tonitapias/meteoai/compare/v3.72.0...v3.73.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.73.0...v3.74.0](https://github.com/tonitapias/meteoai/compare/v3.73.0...v3.74.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🕐 Novetats de la v3.74.0: el botó hora a hora
+
+- **El botó del model d'alta resolució ja sembla un botó.** A la targeta d'Ara, la càpsula verda «AROME HD» era igual que les etiquetes d'estat («Cel serè», «Temps tranquil»), no tenia fletxa i no deia on portava. Ara diu «Hora a hora» i, a sota, el model i la resolució que es fan servir de debò («AROME HD · 1,5 km», «HRRR · 3 km»...), amb el fons neutre de l'estrella dels favorits i la fletxa dels altres elements que obren alguna cosa: el verd queda per als estats. Fa com a mínim 44 px d'alt, com l'estrella; amb el teclat, el focus de tots dos es veu clarament, i el lector de pantalla diu què obre i que és un diàleg.
+- **Un segon accés, des de les 24 hores.** Al peu de la targeta «Evolució horària», «Alta resolució ›» obre la mateixa previsió hora a hora.
+- **Només quan el model hi és de debò.** Si el lloc és dins la zona d'un model d'alta resolució però la previsió no n'ha rebut dades, la capçalera deia «Model global · Aquí no arriba cap model d'alta resolució» i, alhora, el botó deia «AROME HD». Ara, en aquest cas, no hi ha cap dels dos accessos.
+- Als quatre idiomes.
 
 ## 📡 Novetats de la v3.73.0: la icona d'ara, també amb el radar
 
