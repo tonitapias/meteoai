@@ -40,6 +40,8 @@ export type HourlyChartPoint = {
     snowfall?: number | null;
     wind: number | null;
     gusts: number | null;
+    /** D'on ve el vent (graus, 0 = nord). Opcional perquè les sèries antigues dels tests no el porten. */
+    windDir?: number | null;
     /** Cota de neu (m). null sense isoterma o amb inversió (vegeu `snowInversion`). */
     snowLevel: number | null;
     /**
@@ -140,6 +142,7 @@ export const buildHourlyChartSeries = (
             snowfall: read('snowfall'),
             wind: read('wind_speed_10m'),
             gusts: read('wind_gusts_10m'),
+            windDir: read('wind_direction_10m'),
             // La cota es jutja amb la temperatura CRUA del mateix model (la corregida és només per mostrar).
             snowLevel: resolveSnowLevel(snowSource, elevation, rawTemp),
             snowInversion: isSnowLevelInversion(snowSource, elevation, rawTemp),

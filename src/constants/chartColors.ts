@@ -1,4 +1,5 @@
 // src/constants/chartColors.ts
+import type { ChartModelKey } from '../utils/hourlyChartSeries';
 
 export interface ColorDefinition {
     color: string;
@@ -44,3 +45,14 @@ export const CHART_COLORS = {
         aifs: '#e2e8f0'        // Slate-200
     }
 } as const;
+// Els models globals als gràfics horaris (Previsió i «Compara els models»): tots en gris fi; cadascun conserva el seu
+// traç per distingir-los. El marge entre models, una franja grisa.
+export const CHART_MODEL_STYLE: Record<ChartModelKey, { label: string; dash: string }> = {
+    ecmwf: { label: 'ECMWF', dash: '6 3' },
+    gfs: { label: 'GFS', dash: '3 5' },
+    icon: { label: 'ICON', dash: '1 4' },
+    aifs: { label: 'AIFS', dash: '8 2 2 2' }
+};
+export const CHART_MODEL_LINE = '#7c879a';
+export const CHART_MODEL_DOT = '#94a3b8';
+export const CHART_BAND_FILL = 'rgba(148,163,184,0.12)';

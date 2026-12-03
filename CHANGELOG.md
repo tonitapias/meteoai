@@ -1,8 +1,24 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.74.0...v3.75.0](https://github.com/tonitapias/meteoai/compare/v3.74.0...v3.75.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.75.0...v3.76.0](https://github.com/tonitapias/meteoai/compare/v3.75.0...v3.76.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🔭 Novetats de la v3.76.0: què hi veu l'alta resolució
+
+- **La targeta del model d'alta resolució, nova.** A la pestanya Previsió, «AROME HD contra el global» passava desapercebuda i comparava una sola hora, la d'ara, amb el «best match» d'Open-Meteo, que a Barcelona, Vic o Tortosa era l'ICON (un dels globals) i a Figueres o Puigcerdà el mateix AROME HD: la diferència hi sortia 0,0. Ara es diu «Què hi veu l'alta resolució» i mira totes les hores on arriba el model regional (unes 48 amb l'AROME HD) contra el marge dels quatre globals: ECMWF, GFS, ICON i AIFS. Al mòbil va just després dels 7 dies.
+- **Un titular fet amb les dades** («Ratxes de fins a 40 km/h, per sobre de tots els globals») i l'hora on més se n'allunya («Dissabte a les 8 h: 36 km/h contra 7–12 km/h»). Si el regional i els globals diuen gairebé el mateix, ho diu. No dona cap veredicte de qui l'encerta, només el fet.
+- **Quatre carrils: temperatura, vent, ratxa i pluja.** Cada hora s'encén del color de la diferència quan el regional surt del marge dels globals almenys 1 °C, 5 km/h de vent, 8 km/h de ratxa o 0,5 mm, comparant les xifres tal com es veuen. El vent mitjà i la ratxa van per separat: l'HD pot donar més vent sostingut sense que la ratxa surti del marge, i a l'inrevés. Amb fred, la pluja es diu neu, en cm.
+- **Fins a tres moments**, de més a menys clars, que obren el detall hora a hora en aquell tram: a cada hora, la barra del marge dels globals i el punt del regional, amb les xifres al costat.
+- **La direcció del vent, al detall «Vent».** Cada hora diu d'on ve el vent al regional, amb una fletxa, i als globals («NO», «O–NO» o «variable»), de color quan el regional gira 45° o més amb vent de 10 km/h o més. Passa poc (un 0–3 % de les hores amb vent, d'octubre a desembre de 2026 a 12 llocs de Catalunya i França); quan passa dins d'un moment de vent o de ratxa, la targeta ho diu («Direcció N · globals NO»).
+- **«Compara els models», redibuixat:** quatre gràfics (temperatura, vent, ratxa i pluja) amb el regional en color i els globals en gris fi sobre la franja del marge, que llegeixen tots la mateixa hora quan en toques un.
+- **Sense cap petició nova:** funciona amb la previsió desada. L'avís groc de pluja o vent forts en les 3 hores següents desapareix; ja ho cobreix l'anàlisi +6h de la IA.
+- **«Hora a hora · AROME HD ›».** L'enllaç del peu d'«Evolució horària», a la pestanya Ara, deia «Alta resolució ›», que no s'entenia. Ara diu què obre i amb quin model, com el botó de la targeta d'Ara, i el modal que obren tots dos també es diu «Hora a hora». A 320 px, si l'enllaç no cap al costat de la llegenda, baixa a una fila seva.
+- Als quatre idiomes.
+
+## 🛠️ Millores publicades entre la v3.75.0 i la v3.76.0
+
+- **El titular del planeta als destacats ja no s'estreny en una columna.** Quan el valor d'un destacat no cap al costat de l'etiqueta (un fenomen del planeta, una fase de la lluna llarga), baixa a sota i ocupa tota l'amplada de la fila: a 320 px, la fila del planeta passa de 5 línies a 2.
 
 ## 📐 Novetats de la v3.75.0: la pestanya Ara, endreçada
 

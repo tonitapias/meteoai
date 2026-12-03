@@ -356,7 +356,7 @@ export const es = {
     modelBestMatch: "Best Match (Open-Meteo)",
     step2Title: "Modelo de alta resolución",
     step2Badge: "14 modelos nacionales",
-    step2Text: "Las montañas, los valles y la costa cambian el viento, la temperatura y la lluvia de un lugar a otro. Según dónde estés, la app elige sola el modelo nacional de mayor resolución que llega hasta allí, con una malla de 1 a 5 km, para ver tu pueblo o tu valle con más detalle. Cubre los primeros días; después, la previsión sigue con los modelos globales.",
+    step2Text: "Las montañas, los valles y la costa cambian el viento, la temperatura y la lluvia de un lugar a otro. Según dónde estés, la app elige sola el modelo nacional de mayor resolución que llega hasta allí, con una malla de 1 a 5 km, para ver tu pueblo o tu valle con más detalle. Cubre los primeros días; después, la previsión sigue con los modelos globales. En la pestaña Previsión, «Qué ve la alta resolución» te dice dónde y cuánto se separa de los globales: temperatura, viento, rachas y lluvia.",
     coverageLabel: "Dónde hay:",
     coverageText: "gran parte de Europa (desde buena parte de la península ibérica, Francia y las islas británicas hasta los países nórdicos, Islandia, los países bálticos, Rumanía y Bulgaria), Estados Unidos, Canadá, Japón y Corea.",
     coverageNote: "Cada zona usa el suyo: AROME, ICON-D2, UKMO, HRRR, JMA… Fuera de estas zonas, la previsión sale de los modelos globales (paso 1).",
@@ -538,7 +538,7 @@ export const es = {
   regionalHourly: {
     title: "Hora a hora",
     detail: "{model} · {km} km",
-    link: "Alta resolución"
+    link: "Hora a hora · {model}"
   },
   radarSourceMark: "radar",
   radarSourceHint: "Lo dice el radar: la previsión no pone precipitación aquí ahora.",

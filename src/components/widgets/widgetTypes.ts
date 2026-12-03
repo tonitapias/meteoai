@@ -24,8 +24,10 @@ export interface ChartDataPoint {
 export interface HourlyWidgetProps {
   data: ChartDataPoint[];
   lang: Language;
-  /** Obre la previsió hora a hora del model d'alta resolució: amb ell, el peu porta l'enllaç «Alta resolució ›». */
+  /** Obre la previsió hora a hora del model d'alta resolució: amb ell, el peu porta l'enllaç «Hora a hora · AROME HD ›». */
   onOpenHighRes?: () => void;
+  /** El nom del model d'alta resolució que fa servir la previsió (p. ex. "AROME HD"), per a l'enllaç del peu. */
+  highResModel?: string;
 }
 
 export interface VisibilityWidgetProps {

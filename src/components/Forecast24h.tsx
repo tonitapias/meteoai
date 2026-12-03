@@ -15,9 +15,11 @@ interface Forecast24hProps {
     unit?: WeatherUnit;
     /** Obre la previsió hora a hora del model d'alta resolució (només si la previsió el fa servir): enllaç al peu. */
     onShowRegionalModel?: () => void;
+    /** El nom d'aquest model ("AROME HD"): l'enllaç diu «Hora a hora · AROME HD ›». */
+    regionalModelLabel?: string;
 }
 
-export default function Forecast24h({ data, lang, onShowRegionalModel }: Forecast24hProps) {
+export default function Forecast24h({ data, lang, onShowRegionalModel, regionalModelLabel }: Forecast24hProps) {
     const { hourly, current, utc_offset_seconds, hourlyComparison } = data;
     
     // EXTRACCIÓ TÀCTICA DE SEGURETAT (Solució TS2345 / TS18046)
@@ -144,7 +146,7 @@ export default function Forecast24h({ data, lang, onShowRegionalModel }: Forecas
     return (
         <div className="relative w-full z-20 group transform-gpu select-none" style={{ transform: 'translateZ(0)' }}>
             
-            <HourlyForecastWidget data={hourlyChartData} lang={lang} onOpenHighRes={onShowRegionalModel} />
+            <HourlyForecastWidget data={hourlyChartData} lang={lang} onOpenHighRes={onShowRegionalModel} highResModel={regionalModelLabel} />
             
         </div>
     );

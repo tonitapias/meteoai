@@ -82,7 +82,7 @@ export const getShiftedDate = (baseDate: Date, timezone: string): Date => {
  * Converteix un timestamp horari d'una sèrie meteorològica (naive local, o ja absolut
  * amb 'Z'/offset) en epoch UTC real, donat el desplaçament horari (en segons) de la
  * població consultada. Centralitzat aquí perquè abans hi havia còpies idèntiques i
- * independents d'aquesta mateixa lògica a diversos llocs (p.ex. ConsensusModal.tsx i
+ * independents d'aquesta mateixa lògica a diversos llocs (p.ex. els antics ConsensusModal.tsx i
  * consensusMath.ts) — amb el risc que un dia es corregís una i no l'altra.
  */
 export const resolveHourlyEpoch = (timeStr: string, utcOffsetSeconds: number): number => {

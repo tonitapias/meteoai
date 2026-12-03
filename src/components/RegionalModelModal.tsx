@@ -39,7 +39,7 @@ interface RegionalModelModalProps {
 // DOCTRINA RISC ZERO: Diccionari tàctic intern segur
 const modalTranslations: Record<string, Record<string, string>> = {
   ca: {
-    highRes: "Alta resolució",
+    highRes: "Hora a hora",
     grid: "Malla de {km} km",
     elev: "ELEV",
     decoding: "Descodificant Model...",
@@ -57,7 +57,7 @@ const modalTranslations: Record<string, Record<string, string>> = {
     isoShort: "Iso"
   },
   es: {
-    highRes: "Alta resolución",
+    highRes: "Hora a hora",
     grid: "Malla de {km} km",
     elev: "ELEV",
     decoding: "Decodificando Modelo...",
@@ -75,7 +75,7 @@ const modalTranslations: Record<string, Record<string, string>> = {
     isoShort: "Iso"
   },
   en: {
-    highRes: "High resolution",
+    highRes: "Hour by hour",
     grid: "{km} km grid",
     elev: "ELEV",
     decoding: "Decoding Model...",
@@ -93,7 +93,7 @@ const modalTranslations: Record<string, Record<string, string>> = {
     isoShort: "Frz"
   },
   fr: {
-    highRes: "Haute résolution",
+    highRes: "Heure par heure",
     grid: "Maille de {km} km",
     elev: "ELEV",
     decoding: "Décodage Modèle...",
