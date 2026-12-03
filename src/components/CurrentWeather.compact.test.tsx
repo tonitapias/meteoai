@@ -73,7 +73,8 @@ describe('CurrentWeather → targeta compacta', () => {
         expect(screen.getByRole('button', { name: 'Afegir als favorits' })).toBeTruthy();
     });
 
-    it('sense Radar ni model HD, l\'estrella sola, a la dreta', () => {
+    // Auditoria d'Ara del 03/12/2026: l'estrella ja no va a la fila d'accions (feia parella amb «Hora a hora»).
+    it("sense Radar ni model HD, l'estrella és a la cantonada de la targeta i no hi ha fila d'accions", () => {
         render(
             <CurrentWeather
                 data={data} effectiveCode={1} unit="C" lang="ca" isFavorite={false} onToggleFavorite={() => {}}
@@ -81,8 +82,12 @@ describe('CurrentWeather → targeta compacta', () => {
             />
         );
         const star = screen.getByRole('button', { name: 'Afegir als favorits' });
-        expect(star.parentElement!.className).toContain('justify-end');
-        expect(star.parentElement!.querySelectorAll('button')).toHaveLength(1);
+        const place = screen.getByRole('group', { name: 'Aquest lloc' });
+        expect(place).toContainElement(star);
+        expect(place.className).toContain('absolute');
+        // Sense onShare, l'estrella sola dins del grup.
+        expect(place.querySelectorAll('button')).toHaveLength(1);
+        expect(screen.queryByRole('button', { name: /Hora a hora|Radar/ })).toBeNull();
     });
 
     it('compacta però a partir de 768 px: la targeta de sempre', () => {

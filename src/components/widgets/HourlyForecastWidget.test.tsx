@@ -22,6 +22,14 @@ describe('HourlyForecastWidget — llegenda de la pluja', () => {
         expect(screen.getByText('% chance · mm rain · cm snow')).toBeInTheDocument();
     });
 
+    // Auditoria d'Ara del 03/12/2026: al costat del títol, a 375 px, tots dos feien dues línies.
+    it('la llegenda va al peu, amb «Alta resolució ›»; el títol, sol a la capçalera', () => {
+        render(<HourlyForecastWidget lang="ca" data={[hour('19H', '96 %')] as never} onOpenHighRes={() => {}} />);
+        const legend = screen.getByText('% probabilitat · mm quantitat');
+        expect(legend.parentElement).toContainElement(screen.getByRole('button', { name: 'Alta resolució' }));
+        expect(screen.getByText('Evolució Horària').className).toContain('whitespace-nowrap');
+    });
+
     it('sense cap xifra de pluja, no hi ha llegenda', () => {
         render(<HourlyForecastWidget lang="es" data={[hour('19H', ''), hour('20H', '')] as never} />);
         expect(screen.queryByText('% probabilidad · mm cantidad')).toBeNull();

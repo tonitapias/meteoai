@@ -1,7 +1,10 @@
 // src/components/dashboard/HighlightsRow.tsx
-// Els destacats d'Ara (interfície per pestanyes): els mateixos valors que la targeta «Vols més detall?» de la vista
-// essencial (utils/detailTeaser.ts: pressió, aire, lluna, visibilitat i, els dies que n'hi ha, el fenomen del planeta),
-// amb el mateix aspecte de xip. Cada xip porta a la pestanya on hi ha el giny; el del planeta, com sempre, n'obre la fitxa.
+// Els destacats d'Ara (interfície per pestanyes): pressió, aire, lluna, visibilitat i, els dies que n'hi ha, el fenomen
+// del planeta (utils/detailTeaser.ts), amb el mateix valor que el seu giny. Cada fila porta a la pestanya on hi ha el
+// giny; la del planeta, com sempre, n'obre la fitxa.
+// Una llista de lectures, com un panell d'instruments: l'etiqueta en mono a l'esquerra i el valor a la dreta. Abans eren
+// xips de mida diferent que feien files desiguals (1-2-1) i en lletra normal, l'única peça d'Ara fora del llenguatge de
+// la targeta.
 // Sense blur, filtres ni animacions contínues (mòbils modestos).
 import { ChevronRight, Eye, Flame, Gauge, Leaf, Moon, Mountain, Thermometer, Waves, Wind } from 'lucide-react';
 import type { TranslationType } from '../../translations';
@@ -9,6 +12,7 @@ import type { DetailTeaserItem, DetailTeaserKey } from '../../utils/detailTeaser
 import type { PlanetEntry, PlanetHeadlineIcon } from '../../utils/planetNav';
 import { CycloneIcon } from '../planet/CycloneIcon';
 import type { DashboardTab } from '../tabs/dashboardTabs';
+import { MATRIX_BG } from '../widgets/widgetStyles';
 
 const ITEM_ICONS: Record<DetailTeaserKey, typeof Gauge | typeof CycloneIcon> = {
   planet: CycloneIcon,
@@ -28,13 +32,22 @@ const PLANET_ICONS: Record<PlanetHeadlineIcon, typeof Gauge | typeof CycloneIcon
   pressure: Gauge,
 };
 
-/** On és el giny de cada xip. */
+/** On és el giny de cada fila. */
 const ITEM_TAB: Record<DetailTeaserKey, DashboardTab> = {
   pressure: 'detail',
   air: 'detail',
   visibility: 'detail',
   moon: 'sky',
   planet: 'sky',
+};
+
+/** L'etiqueta de cada lectura, en l'idioma de la interfície. */
+const ITEM_LABEL: Record<DetailTeaserKey, keyof TranslationType['tabs']> = {
+  planet: 'readoutPlanet',
+  pressure: 'readoutPressure',
+  air: 'readoutAir',
+  moon: 'readoutMoon',
+  visibility: 'readoutVisibility',
 };
 
 interface HighlightsRowProps {
@@ -48,28 +61,31 @@ export function HighlightsRow({ items, strings, onGoTo, onOpenPlanet }: Highligh
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label={strings.highlights}>
-      <ul className="flex flex-wrap gap-2">
+    <nav aria-label={strings.highlights} className="relative overflow-hidden rounded-[1.25rem] border border-white/[0.08] bg-black/40">
+      <div className={MATRIX_BG} aria-hidden="true" />
+      <ul className="relative z-10 divide-y divide-white/[0.06]">
         {items.map((item) => {
           const planet = item.key === 'planet';
           const Icon = planet && item.icon ? PLANET_ICONS[item.icon] : ITEM_ICONS[item.key];
           const tab = ITEM_TAB[item.key];
           const entry = planet ? item.entry : undefined;
-          // El fenomen del planeta, sobri: només la vora i la icona en to d'avís (com a «Vols més detall?»).
-          const tone = planet
-            ? { border: 'border-rose-400/35 hover:border-rose-300/60 focus-visible:ring-rose-300/60', icon: 'text-rose-300' }
-            : { border: 'border-white/10 hover:border-white/25 focus-visible:ring-sky-400/60', icon: 'text-slate-400' };
+          const label = strings[ITEM_LABEL[item.key]];
+          const value = item.value ?? item.text;
+          // El fenomen del planeta, sobri: només la icona i l'etiqueta en to d'avís.
+          const tone = planet ? 'text-rose-300' : 'text-slate-400';
           return (
-            <li key={item.key} className="inline-flex">
+            <li key={item.key}>
               <button
                 type="button"
                 onClick={() => (entry ? onOpenPlanet(entry) : onGoTo(tab))}
-                aria-label={entry ? undefined : `${item.text} · ${strings[tab]}`}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border bg-black/30 px-3 py-1 text-left text-xs text-slate-200 cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 ${tone.border}`}
+                // El nom diu l'etiqueta, el valor i on porta ("Pressió 1032 hPa · Detall"); el del planeta, el titular.
+                aria-label={entry ? `${label}: ${value}` : `${label} ${value} · ${strings[tab]}`}
+                className="w-full min-h-[46px] px-3.5 py-2 flex items-center gap-2.5 text-left cursor-pointer transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400/60"
               >
-                <Icon aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${tone.icon}`} />
-                {item.text}
-                <ChevronRight aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${tone.icon}`} />
+                <Icon aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${tone}`} />
+                <span className={`w-[6.5rem] shrink-0 font-mono text-[10px] font-black uppercase tracking-[0.15em] ${tone}`}>{label}</span>
+                <span className="flex-1 min-w-0 text-sm font-bold leading-snug text-slate-100">{value}</span>
+                <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
               </button>
             </li>
           );

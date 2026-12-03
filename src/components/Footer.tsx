@@ -1,5 +1,5 @@
 // src/components/Footer.tsx
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { APP_VERSION } from '../utils/appVersion';
 import { Globe, Cpu, ShieldCheck, Lock } from 'lucide-react';
 import { TRANSLATIONS, type Language } from '../translations';
@@ -11,7 +11,40 @@ interface FooterProps {
   lang?: Language;
   /** Model regional que fa servir de debò la previsió a pantalla (current.source), o null si és la dels models mundials. */
   regionalModelLabel?: string | null;
+  /**
+   * Mode depuració: 5 tocs seguits a la versió (com el número de compilació d'Android). Abans eren a la marca de la
+   * capçalera, que al mòbil ara és el botó Inici. Sense, la versió no fa res.
+   */
+  onDebugToggle?: () => void;
 }
+
+const DEBUG_TAPS = 5;
+
+/** Compta els tocs seguits (2 s com a màxim entre un i el següent) i, al cinquè, crida `onToggle`. */
+const useDebugTaps = (onToggle?: () => void) => {
+  // El compte va en una ref (dos tocs abans que React torni a pintar no es perden); l'estat només el mostra.
+  const [taps, setTaps] = useState(0);
+  const count = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const tap = () => {
+    if (!onToggle) return;
+    window.clearTimeout(timer.current);
+    count.current += 1;
+    if (count.current >= DEBUG_TAPS) {
+      count.current = 0;
+      setTaps(0);
+      onToggle();
+      return;
+    }
+    setTaps(count.current);
+    timer.current = window.setTimeout(() => {
+      count.current = 0;
+      setTaps(0);
+    }, 2000);
+  };
+  return { taps, tap };
+};
 
 // Estat real de la connexió del navegador: abans el peu deia "SYSTEM ONLINE" en verd fins i tot sense xarxa.
 const useOnlineStatus = (): boolean => {
@@ -28,10 +61,11 @@ const useOnlineStatus = (): boolean => {
   return online;
 };
 
-export default function Footer({ simple = false, transparent = false, className = "", lang = 'ca', regionalModelLabel = null }: FooterProps) {
+export default function Footer({ simple = false, transparent = false, className = "", lang = 'ca', regionalModelLabel = null, onDebugToggle }: FooterProps) {
   const year = new Date().getFullYear();
   const t = (TRANSLATIONS[lang] || TRANSLATIONS.ca).footer;
   const online = useOnlineStatus();
+  const debug = useDebugTaps(onDebugToggle);
   const stateLabel = online ? t.online : t.offline;
 
   // SPATIAL UI BASE
@@ -92,9 +126,13 @@ export default function Footer({ simple = false, transparent = false, className 
             {!simple && (
                 <>
                     <span className="text-white/10" aria-hidden="true">|</span>
-                    <div className="flex items-center gap-1.5" title={t.versionTitle}>
+                    {/* Els 5 tocs del mode depuració: un secret, com abans a la marca (sense botó ni focus). */}
+                    <div className="flex items-center gap-1.5" title={t.versionTitle} onClick={debug.tap} data-testid="footer-version">
                         <Cpu className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
                         <span>v{APP_VERSION}</span>
+                        {debug.taps > 0 && (
+                            <span className="text-emerald-400 font-bold">{t.devMode}: {DEBUG_TAPS - debug.taps}</span>
+                        )}
                     </div>
                 </>
             )}
