@@ -226,7 +226,7 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
     );
 });
 
-// --- Previsió: els 7 dies, els gràfics horaris i el model regional contra el global -------------------------------------------------
+// --- Previsió: els 7 dies, «Què hi veu l'HD» i els gràfics horaris -------------------------------------------------
 const ForecastPanel = memo(function ForecastPanel() {
     const { state, actions, flags } = useAppContext();
     const { weatherData, calculations } = state;
@@ -239,13 +239,21 @@ const ForecastPanel = memo(function ForecastPanel() {
     }, [weatherData, flags.unit]);
     if (!weatherData) return null;
     const regionalModelLabel = isRegionalModelActive(weatherData.current?.source) ? (weatherData.current.source as string) : null;
+    const consensus = (
+        <div className="xl:col-span-12 xl:order-last">
+            <Suspense fallback={<SectionSkeleton />}>
+                <ConsensusSection weatherData={weatherData} lang={flags.lang} unit={flags.unit} />
+            </Suspense>
+        </div>
+    );
 
     return (
         <>
-            {/* A partir de 1280 px: la setmana i els gràfics horaris un al costat de l'altre (6/12 cadascun) i el model
-                regional contra el global a sota, a tota l'amplada. Els gràfics porten pestanyes a totes les amplades (una
-                mètrica cada vegada); les dues targetes s'estiren fins a la més alta perquè les vores quadrin. Més estret,
-                un sota l'altre en l'ordre de sempre: setmana, gràfics, comparació. */}
+            {/* A partir de 1280 px: la setmana i els gràfics horaris un al costat de l'altre (6/12 cadascun) i «Què hi veu
+                l'HD» a sota, a tota l'amplada (order-last). Els gràfics porten pestanyes a totes les amplades (una mètrica
+                cada vegada); les dues targetes s'estiren fins a la més alta perquè les vores quadrin. Més estret, un sota
+                l'altre: setmana, «Què hi veu l'HD» i gràfics quan hi ha model regional; sense, la targeta que ho diu va al
+                final (parla dels «gràfics de dalt»). */}
             <div className={`${STACK} xl:grid xl:grid-cols-12`}>
                 <div className="xl:col-span-6 xl:[&>*]:h-full xl:[&>*>*:first-child]:flex-1">
                     <Suspense fallback={<SectionSkeleton />}>
@@ -265,6 +273,8 @@ const ForecastPanel = memo(function ForecastPanel() {
                     </Suspense>
                 </div>
 
+                {regionalModelLabel && consensus}
+
                 <div className="xl:col-span-6 xl:[&>*]:h-full">
                     <Suspense fallback={<SectionSkeleton />}>
                         <SmartForecastCharts
@@ -278,11 +288,7 @@ const ForecastPanel = memo(function ForecastPanel() {
                     </Suspense>
                 </div>
 
-                <div className="xl:col-span-12">
-                    <Suspense fallback={<SectionSkeleton />}>
-                        <ConsensusSection weatherData={weatherData} lang={flags.lang} />
-                    </Suspense>
-                </div>
+                {!regionalModelLabel && consensus}
             </div>
         </>
     );

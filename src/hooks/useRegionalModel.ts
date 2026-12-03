@@ -72,7 +72,7 @@ export function useRegionalModel() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Ref d'"últim guanyador" (mateix patró que useWeather.ts/useGlobalModel.ts):
+  // Ref d'"últim guanyador" (mateix patró que useWeather.ts):
   // si l'usuari canvia d'ubicació o de model abans que respongui la petició
   // anterior, aquesta pot arribar més tard i sobreescriure en silenci el
   // panell amb dades d'un altre lloc/model. Cada crida es numera; només

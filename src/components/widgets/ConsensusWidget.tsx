@@ -1,291 +1,262 @@
 // src/components/widgets/ConsensusWidget.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+// «Què hi veu l'HD» (Previsió): on el model regional d'alta resolució surt del marge dels models globals, d'ara fins on
+// arriba. Un titular amb el fet més clar, un carril hora a hora per magnitud (temperatura, ratxa, pluja) que s'encén on
+// l'HD en surt, fins a tres moments per tocar i, al peu, l'hora d'ara i «Compara els models».
+//
+// Fins al 03/12/2026 era «AROME HD contra el global»: tres xifres de l'hora d'ara contra el best_match d'Open-Meteo, que
+// a molts llocs era el mateix ICON o el mateix AROME HD (diferència 0,0 per construcció), i un avís groc «Possible canvi
+// brusc en 3h» que saltava amb pluja forta o vent fort en qualsevol dels dos models, no quan discrepaven. Vegeu
+// utils/hdDivergence.ts.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ConsensusMetrics, HourlySeriesBundle, isConsensusSnowRisk } from '../../utils/consensusMath';
-import { snowCmFromWater } from '../../utils/precipKind';
-import { Language } from '../../translations';
-import { ConsensusModal } from './ConsensusModal';
-import { ConsensusChartsModal } from './ConsensusChartsModal';
-import { formatDecimal } from '../../utils/formatters';
-import {
-  Thermometer,
-  CloudRain,
-  CloudSnow,
-  Wind,
-  ArrowUpRight,
-  ArrowDownRight,
-  MoveRight,
-  LineChart,
-  AlertTriangle,
-  ChevronRight
-} from 'lucide-react';
+import { ChevronRight, LineChart, Navigation2 } from 'lucide-react';
+import type { Language } from '../../translations';
+import type { WeatherUnit } from '../../utils/formatters';
+import { HD_LANES, type HdDivergence, type HdLane } from '../../utils/hdDivergence';
+import type { HourlyChartSeries } from '../../utils/hourlyChartSeries';
+import { windArrowRotation } from '../../utils/windDial';
 import { MATRIX_BG } from './widgetStyles';
-
-export type ModalType = 'temp' | 'rain' | 'wind' | 'charts';
+import { axisMarks, buildHdSummary, cellColor, HD_DELTA_CLASS, hdStrings, kindColor } from './hdDivergenceText';
+import { HdHourlyModal } from './HdHourlyModal';
+import { ConsensusChartsModal } from './ConsensusChartsModal';
 
 interface ConsensusWidgetProps {
-  metrics: ConsensusMetrics;
-  localTemp: number | undefined;
-  localPrecip: number | undefined;
-  localWind: number | undefined;
+  divergence: HdDivergence;
+  /** La sèrie dels gràfics (°C) de les mateixes hores, per a «Compara els models». */
+  series: HourlyChartSeries;
   lang: Language | string;
-  utcOffset?: number;
-  regionalModelLabel?: string;
-  hourlyTimes?: string[];
-  hourlyGlobalTimes?: string[];
-  hourlyLocal?: HourlySeriesBundle;
-  hourlyGlobal?: HourlySeriesBundle;
-  hourlyEcmwf?: HourlySeriesBundle;
-  hourlyGfs?: HourlySeriesBundle;
-  hourlyIcon?: HourlySeriesBundle;
-  hourlyAifs?: HourlySeriesBundle;
+  unit: WeatherUnit;
+  regionalModelLabel: string;
+  resolutionKm: number | null;
 }
 
-// [FIX PRECISIÓ] La comparació és amb Open-Meteo "best_match" (el mateix motor de selecció
-// automàtica de model que ja fem servir a weatherApi.ts): "Global", com a ConsensusModal.tsx.
-// Paraules senceres i no "GLO" ni "Δ", que no s'entenien (auditoria d'UX, segona volta, N4). Al mòbil cada magnitud
-// és una fila (en tres columnes de 390 px no hi cabien les xifres); a partir de 768 px, tres columnes.
-//
-// Sense veredicte d'acord: abans hi havia "Precisió NN %" i "Alineat / Discrepància / Divergència", una puntuació
-// sense calibrar feta amb l'hora actual del regional contra best_match, que contradeia a la mateixa pantalla el xip
-// "Acord alt/mitjà/baix" dels gràfics (24 h, quatre models globals, calibrat). L'acord el diuen els gràfics; aquí
-// només hi ha la diferència d'ara entre els dos models (auditoria d'UX del 16/11/2026, A2). `{model}` = AROME HD, etc.
-const translations = {
-  ca: {
-    title: '{model} contra el global',
-    subtitle: 'Diferència ara mateix',
-    temp: 'Temperatura', rain: 'Pluja', snow: 'Neu', wind: 'Vent', diff: 'Diferència', secondary: 'Global',
-    chartsBtn: 'Compara els models',
-    futureDivergence: 'Possible canvi brusc en 3h (pluja forta o vent fort)'
-  },
-  es: {
-    title: '{model} frente al global',
-    subtitle: 'Diferencia ahora mismo',
-    temp: 'Temperatura', rain: 'Lluvia', snow: 'Nieve', wind: 'Viento', diff: 'Diferencia', secondary: 'Global',
-    chartsBtn: 'Compara los modelos',
-    futureDivergence: 'Posible cambio brusco en 3h (lluvia o viento fuerte)'
-  },
-  en: {
-    title: '{model} vs global',
-    subtitle: 'Difference right now',
-    temp: 'Temperature', rain: 'Rain', snow: 'Snow', wind: 'Wind', diff: 'Difference', secondary: 'Global',
-    chartsBtn: 'Compare models',
-    futureDivergence: 'Possible sudden shift in 3h (heavy rain or strong wind)'
-  },
-  fr: {
-    title: '{model} face au global',
-    subtitle: 'Écart en ce moment',
-    temp: 'Température', rain: 'Pluie', snow: 'Neige', wind: 'Vent', diff: 'Écart', secondary: 'Global',
-    chartsBtn: 'Comparer les modèles',
-    futureDivergence: 'Changement brusque possible en 3h (pluie ou vent fort)'
-  }
-};
+type ModalState = { kind: 'hours'; lane: HdLane; focus: number } | { kind: 'charts' } | null;
+
+const PAD_X = 'px-4 sm:px-5 md:px-6 xl:px-7';
+/** «21–38 km/h», «−2,5°» o «1,4 cm» no es parteixen: si no hi caben, salten sencers a la línia de sota. */
+const NUMBER_CHUNK = /([−-]?\d[\d,.]*(?:–[−-]?\d[\d,.]*)?°?(?: (?:km\/h|mm|cm))?)/g;
+const keepTogether = (text: string): React.ReactNode =>
+  text.split(NUMBER_CHUNK).map((part, i) => (i % 2 === 1 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+
+const ROW_FOCUS ='focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400/60';
 
 export const ConsensusWidget: React.FC<ConsensusWidgetProps> = ({
-  metrics, localTemp, localPrecip, localWind, lang,
-  utcOffset = 0, regionalModelLabel = 'LOC',
-  hourlyTimes = [], hourlyGlobalTimes = [], hourlyLocal = {}, hourlyGlobal = {},
-  hourlyEcmwf = {}, hourlyGfs = {}, hourlyIcon = {}, hourlyAifs = {}
+  divergence, series, lang, unit, regionalModelLabel, resolutionKm
 }) => {
-  const [activeModal, setActiveModal] = useState<ModalType | null>(null);
-  const [nowTimestamp, setNowTimestamp] = useState(() => Date.now());
-  
-  const safeLang = lang in translations ? (lang as keyof typeof translations) : 'en';
-  const t = translations[safeLang];
+  const [modal, setModal] = useState<ModalState>(null);
+  const t = hdStrings(lang);
 
-  // DOCTRINA RISC ZERO: Validació estricta de números
-  const isValidNum = (val: unknown): val is number => typeof val === 'number' && !Number.isNaN(val);
-  
-  const safeLocalTemp = isValidNum(localTemp) ? localTemp : undefined;
-  const safeGlobalTemp = isValidNum(metrics.globalTemp) ? metrics.globalTemp : null;
-  const isSnowRisk = isConsensusSnowRisk(safeLocalTemp, safeGlobalTemp);
-  // Amb fred la fila diu «Neu» i, per tant, cm (els mm d'aigua dels dos models × 0,7): «Neu 0 mm» no tenia sentit.
-  const precipUnit = isSnowRisk ? 'cm' : 'mm';
-  const asShown = (mm: number | null | undefined) => (isValidNum(mm) && isSnowRisk ? snowCmFromWater(mm) : mm);
+  const summary = useMemo(
+    () => buildHdSummary(divergence, { lang, unit, model: regionalModelLabel, resolutionKm }),
+    [divergence, lang, unit, regionalModelLabel, resolutionKm]
+  );
+  const marks = useMemo(() => axisMarks(divergence.hours, lang), [divergence.hours, lang]);
+  const n = divergence.hours.length;
 
-  // Neutre: sense semàfor, perquè la targeta no jutja si els models coincideixen. La fletxa només diu cap on va el global.
-  const title = t.title.replace('{model}', regionalModelLabel);
-
-  const renderTrend = (local: number | null | undefined, global: number | null | undefined, type: 'temp' | 'rain' | 'wind') => {
-    if (!isValidNum(local) || !isValidNum(global) || local === global) return <MoveRight className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />;
-    const isUp = global > local;
-    let iconClass = "w-3.5 h-3.5 ";
-    if (type === 'temp') iconClass += isUp ? "text-rose-500" : "text-sky-400";
-    else if (type === 'rain') iconClass += isUp ? "text-sky-400" : "text-slate-400";
-    else iconClass += isUp ? "text-amber-400" : "text-emerald-400";
-    return isUp ? <ArrowUpRight className={iconClass} aria-hidden="true" /> : <ArrowDownRight className={iconClass} aria-hidden="true" />;
-  };
-
-  // Decimals en el format de l'idioma ("18,3", no "18.3"), com la resta de l'app.
-  const formatVal = (val: number | null | undefined) => isValidNum(val) ? formatDecimal(val, safeLang, 1, true) : '--';
-  const formatDelta = (val: number | null | undefined) => isValidNum(val) ? formatDecimal(val, safeLang) : '--';
-
-  // PROTECCIÓ HISTORY API: Prevé dobles clicks ràpids que trenquen el "botó enrere" natiu
-  const openModal = useCallback((type: ModalType) => {
-    if (activeModal) return;
-    setNowTimestamp(Date.now());
+  // PROTECCIÓ HISTORY API: el botó enrere del mòbil tanca el detall; un segon toc ràpid no n'apila un altre.
+  const openModal = useCallback((next: Exclude<ModalState, null>) => {
+    if (modal) return;
     window.history.pushState({ modalOpen: 'consensus' }, '');
-    setActiveModal(type);
-  }, [activeModal]);
-
-  // Targetes que obren el detall: també amb el teclat i el lector de pantalla (mateix patró que WidgetCard de DetailWidgetsGrid).
-  const cardButtonProps = (type: ModalType) => ({
-    onClick: () => openModal(type),
-    role: 'button' as const,
-    tabIndex: 0,
-    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(type); } }
-  });
-  const CARD_FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400/60';
+    setModal(next);
+  }, [modal]);
 
   const closeModal = useCallback(() => {
-    setActiveModal(null);
-    if (window.history.state?.modalOpen === 'consensus') {
-        window.history.back();
-    }
+    setModal(null);
+    if (window.history.state?.modalOpen === 'consensus') window.history.back();
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => { 
-        if (e.key === 'Escape' && activeModal) closeModal();
+    if (!modal) return;
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') closeModal(); };
+    const onPopState = () => setModal(null);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
     };
-    const handlePopState = () => { if (activeModal) setActiveModal(null); };
-    
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('popstate', handlePopState);
-    return () => { 
-        window.removeEventListener('keydown', handleKeyDown); 
-        window.removeEventListener('popstate', handlePopState); 
-    };
-  }, [activeModal, closeModal]);
+  }, [modal, closeModal]);
 
-  // Bloqueig del scroll de la pàgina de darrere mentre un modal és obert (com la resta de modals).
-  const isModalOpen = activeModal !== null;
+  // Bloqueig del scroll de la pàgina de darrere mentre un detall és obert (com la resta de modals).
+  const isOpen = modal !== null;
   useEffect(() => {
-      if (!isModalOpen) return;
-      const original = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => { document.body.style.overflow = original; };
-  }, [isModalOpen]);
+    if (!isOpen) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = original; };
+  }, [isOpen]);
 
-  // Les tres xifres d'ara: el model regional en gran, el global al costat i la diferència a la dreta. Una fila per
-  // magnitud al mòbil; a partir de 768 px, tres columnes separades per línies fines. Cada una obre el seu detall.
-  const cells: Array<{ type: 'temp' | 'rain' | 'wind'; icon: React.ReactNode; label: string; local: string; unit: string; global: string; delta: string; trend: React.ReactNode }> = [
-    {
-      type: 'temp',
-      icon: <Thermometer className="w-3.5 h-3.5" aria-hidden="true" />,
-      label: t.temp,
-      local: `${formatVal(localTemp)}°`, unit: '',
-      global: `${formatVal(metrics.globalTemp)}°`,
-      delta: `${formatDelta(metrics.tempDiff)}°`,
-      trend: renderTrend(localTemp, metrics.globalTemp, 'temp')
-    },
-    {
-      type: 'rain',
-      icon: isSnowRisk ? <CloudSnow className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" /> : <CloudRain className="w-3.5 h-3.5" aria-hidden="true" />,
-      label: isSnowRisk ? t.snow : t.rain,
-      local: formatVal(asShown(localPrecip)), unit: precipUnit,
-      global: `${formatVal(asShown(metrics.globalPrecip))} ${precipUnit}`,
-      delta: formatDelta(asShown(metrics.precipDiff)),
-      trend: renderTrend(localPrecip, metrics.globalPrecip, 'rain')
-    },
-    {
-      type: 'wind',
-      icon: <Wind className="w-3.5 h-3.5" aria-hidden="true" />,
-      label: t.wind,
-      local: formatVal(localWind), unit: 'km/h',
-      global: `${formatVal(metrics.globalWind)} km/h`,
-      delta: formatDelta(metrics.windDiff),
-      trend: renderTrend(localWind, metrics.globalWind, 'wind')
-    }
-  ];
+  // Un carril obre el detall en el seu primer episodi (o a l'hora d'ara si no en té cap).
+  const openLane = (lane: HdLane) => {
+    const first = divergence.episodes.filter(e => e.lane === lane).sort((a, b) => a.start - b.start)[0];
+    openModal({ kind: 'hours', lane, focus: first?.start ?? 0 });
+  };
+
+  const legend = (
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
+      {summary.legend.map(item => (
+        <li key={item.kind} className="inline-flex items-center gap-1.5">
+          <span
+            className={`h-2.5 w-2.5 rounded-[2px] ${item.kind === 'inside' ? 'border border-white/[0.12]' : ''}`}
+            style={{ background: kindColor(item.kind) }}
+            aria-hidden="true"
+          />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
-      <section className="relative w-full overflow-hidden rounded-[2rem] border border-white/[0.07] bg-gradient-to-b from-[#0e1018] to-[#0a0b11]">
+      <section
+        aria-labelledby="hd-divergence-title"
+        className="relative w-full overflow-hidden rounded-[2rem] border border-white/[0.07] bg-gradient-to-b from-[#0e1018] to-[#0a0b11]"
+      >
         <div className={MATRIX_BG}></div>
 
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 sm:px-5 md:px-6 pt-4 md:pt-5 pb-3">
-          <div className="min-w-0">
-            <span className="block font-mono text-[11px] uppercase tracking-[0.16em] text-slate-400">{t.subtitle}</span>
-            <h2 className="mt-1 text-base font-semibold text-slate-100">{title}</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => openModal('charts')}
-            className="inline-flex items-center gap-1.5 min-h-[36px] text-[13px] font-semibold text-indigo-300 hover:text-indigo-100 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 rounded-md"
-          >
-            <LineChart className="w-4 h-4" aria-hidden="true" />
-            <span>{t.chartsBtn}</span>
-            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {metrics.futureDivergence && (
-          <div className="relative z-10 mx-4 sm:mx-5 md:mx-6 mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
-            <span className="text-xs font-semibold text-amber-200">{t.futureDivergence}</span>
-          </div>
-        )}
-
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 border-t border-white/[0.06]">
-          {cells.map((cell, i) => (
-            <div
-              key={cell.type}
-              {...cardButtonProps(cell.type)}
-              className={`group flex cursor-pointer items-center gap-3 px-4 sm:px-5 md:px-6 py-3.5 md:py-4 transition-colors hover:bg-white/[0.03] ${CARD_FOCUS} ${i > 0 ? 'border-t md:border-t-0 md:border-l border-white/[0.06]' : ''}`}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[13px] text-slate-400">{cell.icon}<span>{cell.label}</span></div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
-                  <span className="text-xl md:text-2xl font-semibold tracking-tight text-slate-50 tabular-nums">
-                    {cell.local}{cell.unit && <span className="ml-1 text-xs font-normal text-slate-400">{cell.unit}</span>}
-                  </span>
-                  <span className="text-[13px] text-slate-400 tabular-nums"><span>{t.secondary}</span> <span className="text-slate-200">{cell.global}</span></span>
-                </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7a879b]">{t.diff}</div>
-                <div className="mt-0.5 flex items-center justify-end gap-1 font-mono text-[13px] text-slate-200 tabular-nums">{cell.delta}{cell.trend}</div>
-              </div>
-              <ChevronRight className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-slate-300 transition-colors" aria-hidden="true" />
+        <div className="relative z-10 xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          {/* Titular i frase: el fet més clar de tota la finestra, o que coincideixen. */}
+          <header className={`${PAD_X} flex flex-col gap-2.5 pt-4 pb-3.5 md:pt-5 xl:col-start-1 xl:row-start-1 xl:border-r xl:border-white/[0.06] xl:pt-6 xl:pb-5`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-indigo-300">
+                {summary.eyebrow}{summary.resolution && <span className="normal-case"> {summary.resolution}</span>}
+              </span>
+              <span className="font-mono text-[11px] tracking-[0.08em] text-slate-400">{summary.horizon}</span>
             </div>
-          ))}
+            <h2 id="hd-divergence-title" className="text-[21px] font-semibold leading-tight text-slate-50 xl:text-[26px]">
+              {summary.headline}
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-300 xl:text-[15px]">{summary.sub}</p>
+          </header>
+
+          {/* El carril: una fila per magnitud i una cel·la per hora, de color on l'HD surt del marge dels globals. */}
+          <div className={`${PAD_X} flex flex-col gap-1.5 pb-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:gap-2 xl:pt-6`}>
+            <div className="mb-1.5 hidden items-baseline justify-between gap-4 xl:flex">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400">{t.railTitle}</span>
+              {legend}
+            </div>
+            {HD_LANES.map(lane => (
+              <button
+                key={lane}
+                type="button"
+                onClick={() => openLane(lane)}
+                aria-label={summary.laneAria[lane]}
+                className={`group flex w-full items-center rounded-md py-0.5 ${ROW_FOCUS}`}
+              >
+                <span className="w-12 shrink-0 text-left font-mono text-[10px] tracking-[0.06em] text-slate-400 group-hover:text-slate-200 xl:w-[92px] xl:text-[11px]">
+                  {summary.laneShort[lane]}
+                </span>
+                <span className="flex flex-1 gap-px xl:gap-[2px]" aria-hidden="true">
+                  {divergence.hours.map((h, i) => (
+                    <span
+                      key={i}
+                      className="h-3.5 flex-1 rounded-[2px] xl:h-[26px] xl:rounded-[3px]"
+                      style={{ background: cellColor(lane, h.excess[lane], h.isDay) }}
+                    />
+                  ))}
+                </span>
+              </button>
+            ))}
+            <div className="relative ml-12 h-4 xl:ml-[92px]" aria-hidden="true">
+              {marks.map(m => (
+                <span
+                  key={m.index}
+                  className={`absolute top-0 whitespace-nowrap font-mono text-[10px] xl:text-[11px] ${m.strong ? 'text-slate-200' : 'text-slate-400'}`}
+                  style={{ left: `${(m.index / n) * 100}%` }}
+                >
+                  {m.label}
+                </span>
+              ))}
+            </div>
+            <div className="mt-1 xl:hidden">{legend}</div>
+          </div>
+
+          {/* Fins a tres moments, de més a menys clars; cadascun obre el detall hora a hora en aquell tram. */}
+          <div className="border-t border-white/[0.06] xl:col-start-1 xl:row-span-2 xl:row-start-2 xl:border-r">
+            {summary.moments.map(m => (
+              <button
+                key={`${m.episode.lane}-${m.episode.start}`}
+                type="button"
+                onClick={() => openModal({ kind: 'hours', lane: m.episode.lane, focus: m.episode.start })}
+                aria-label={m.aria}
+                className={`flex w-full items-center gap-3 border-b border-white/[0.06] py-3 text-left transition-colors hover:bg-white/[0.03] ${PAD_X} ${ROW_FOCUS}`}
+              >
+                <span className="w-[84px] shrink-0 font-mono text-xs leading-snug text-slate-400 xl:w-[140px]">
+                  {m.when.split('\n').map((part, i) => (
+                    <span key={i} className="block xl:inline">{i > 0 && <span className="hidden xl:inline"> </span>}{part}</span>
+                  ))}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-px xl:flex-row xl:flex-wrap xl:items-baseline xl:gap-x-2.5">
+                  <span className="text-[15px] font-semibold text-slate-100">{keepTogether(m.what)}</span>
+                  <span className="text-[13px] text-slate-400">{keepTogether(m.globals)}</span>
+                  {/* En un moment de vent, si l'HD el fa venir d'un altre cantó que els globals. */}
+                  {m.dir && (
+                    <span className="flex items-center gap-1 text-[12px] text-teal-300 xl:basis-full">
+                      <Navigation2 className="h-3 w-3 shrink-0" style={{ transform: `rotate(${windArrowRotation(m.dir.deg)}deg)` }} aria-hidden="true" />
+                      {m.dir.text}
+                    </span>
+                  )}
+                </span>
+                <span className={`shrink-0 font-mono text-[15px] tabular-nums ${HD_DELTA_CLASS[m.kind]}`}>{m.delta}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              </button>
+            ))}
+            {summary.footnote && (
+              <div className={`flex items-baseline gap-3 border-b border-white/[0.06] py-3 xl:border-b-0 ${PAD_X}`}>
+                <span className="w-[84px] shrink-0 font-mono text-xs text-slate-400 xl:w-[140px]">{summary.footnote.label}</span>
+                <span className="text-[13px] leading-snug text-slate-400">{summary.footnote.text}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Peu: la temperatura d'ara (la mateixa hora que la primera cel·la) i el comparador de models. */}
+          <div className={`flex items-center justify-between gap-3 py-2.5 ${PAD_X} xl:col-start-2 xl:row-start-3 xl:mx-7 xl:mb-3 xl:self-end xl:border-t xl:border-white/[0.06] xl:px-0`}>
+            {summary.now ? (
+              <span className="flex min-w-0 flex-col gap-px">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-400">{summary.now.label}</span>
+                <span className="text-[13px] text-slate-300 tabular-nums">
+                  {summary.now.value.split(' · ').map((part, i) => (
+                    <React.Fragment key={i}>{i > 0 && ' · '}<span className="whitespace-nowrap">{part}</span></React.Fragment>
+                  ))}
+                </span>
+              </span>
+            ) : <span />}
+            <button
+              type="button"
+              onClick={() => openModal({ kind: 'charts' })}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md text-[13px] font-semibold text-indigo-300 transition-colors hover:text-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+            >
+              <LineChart className="h-4 w-4" aria-hidden="true" />
+              <span>{t.compare}</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Els modals van a document.body: dins del tauler, algun contenidor amb transform crea un context d'apilament
+      {/* Els detalls van a document.body: dins del tauler, algun contenidor amb transform crea un context d'apilament
           propi i la capçalera de la pàgina (z-50) es pintava per sobre del modal (z-100) quan era visible. */}
-      {activeModal && activeModal !== 'charts' && createPortal(
-        <ConsensusModal
-          activeModal={activeModal}
-          closeModal={closeModal}
+      {modal?.kind === 'hours' && createPortal(
+        <HdHourlyModal
+          divergence={divergence}
+          initialLane={modal.lane}
+          focusIndex={modal.focus}
           lang={lang}
-          utcOffset={utcOffset}
-          nowTimestamp={nowTimestamp}
-          hourlyTimes={hourlyTimes}
-          hourlyGlobalTimes={hourlyGlobalTimes}
-          hourlyLocal={hourlyLocal}
-          hourlyGlobal={hourlyGlobal}
-          localLabel={regionalModelLabel}
+          unit={unit}
+          model={regionalModelLabel}
+          onClose={closeModal}
         />,
         document.body
       )}
-
-      {activeModal === 'charts' && createPortal(
+      {modal?.kind === 'charts' && createPortal(
         <ConsensusChartsModal
-          closeModal={closeModal}
+          divergence={divergence}
+          series={series}
           lang={lang}
-          utcOffset={utcOffset}
-          nowTimestamp={nowTimestamp}
-          hourlyTimes={hourlyTimes}
-          hourlyGlobalTimes={hourlyGlobalTimes}
-          regionalModelLabel={regionalModelLabel}
-          hourlyLocal={hourlyLocal}
-          hourlyGlobal={hourlyGlobal}
-          hourlyEcmwf={hourlyEcmwf}
-          hourlyGfs={hourlyGfs}
-          hourlyIcon={hourlyIcon}
-          hourlyAifs={hourlyAifs}
+          unit={unit}
+          model={regionalModelLabel}
+          onClose={closeModal}
         />,
         document.body
       )}

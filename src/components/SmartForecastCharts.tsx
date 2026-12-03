@@ -11,7 +11,13 @@
 import { useState, useMemo, useRef, useEffect, memo, type ReactNode } from 'react';
 import { Mountain } from 'lucide-react';
 import { TRANSLATIONS, Language } from '../translations';
-import { CHART_COLORS } from '../constants/chartColors';
+import {
+    CHART_COLORS,
+    CHART_BAND_FILL as BAND_FILL,
+    CHART_MODEL_DOT as MODEL_DOT,
+    CHART_MODEL_LINE as MODEL_LINE,
+    CHART_MODEL_STYLE as MODEL_STYLE
+} from '../constants/chartColors';
 import { WEATHER_THRESHOLDS } from '../constants/weatherConfig';
 import {
     calculateAxis,
@@ -46,16 +52,6 @@ import { getSnowLevelText, isSnowAtAnyLevel } from '../utils/snowLevelText';
 type ChartLayer = 'temp' | 'rain' | 'precip' | 'wind' | 'cloud' | 'humidity' | 'snowLevel';
 type ChartTab = 'temp' | 'rain' | 'wind' | 'snow';
 
-// Els models de comparació es dibuixen tots en gris fi; cadascun conserva el seu traç per distingir-los.
-const MODEL_STYLE: Record<ChartModelKey, { label: string; dash: string }> = {
-    ecmwf: { label: 'ECMWF', dash: '6 3' },
-    gfs: { label: 'GFS', dash: '3 5' },
-    icon: { label: 'ICON', dash: '1 4' },
-    aifs: { label: 'AIFS', dash: '8 2 2 2' }
-};
-const MODEL_LINE = '#7c879a';
-const MODEL_DOT = '#94a3b8';
-const BAND_FILL = 'rgba(148,163,184,0.12)';
 const SURFACE = '#0b0d14';
 
 // Color de cada pestanya (el de la seva línia principal).

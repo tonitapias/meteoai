@@ -6,69 +6,48 @@ import { MATRIX_BG } from './widgetStyles';
 
 interface ConsensusInactiveWidgetProps {
   lang?: Language | string;
-  // 'no-coverage': cap model regional actiu (fora de les 13 malles HD, ECMWF global pur).
-  // 'unavailable': hi ha un model regional actiu però la petició del model
-  // global (best_match) ha fallat — sense dades no hi ha res a comparar.
-  // Mentre la petició encara està EN CURS (cas normal, sub-segon) es mostra
-  // ConsensusLoadingWidget en lloc d'aquest component — 'unavailable' només
-  // apareix si la petició ha acabat i ha fallat de debò.
+  // 'no-coverage': cap model regional cobreix la ubicació (la previsió ja surt dels models globals).
+  // 'unavailable': n'hi ha un, però a l'hora d'ara la previsió no en porta dades (la petició del model regional ha fallat)
+  // o no han arribat els models globals: no hi ha res a comparar.
   reason?: 'no-coverage' | 'unavailable';
 }
 
-// [NETEJA] Abans tenia dos motius ('timezone'/'fallback'): el motiu 'timezone'
-// desactivava tot el widget quan el fus horari del dispositiu no coincidia amb
-// el de la ubicació consultada, independentment de si hi havia un model
-// regional actiu. Era una cautela obsoleta — consensusMath.ts ja alinea totes
-// les sèries per timestamp absolut (resolveHourlyEpoch), no per fus horari
-// del dispositiu — i amb 13 models arreu del món desactivava el motor de
-// consens gairebé sempre que es consultava una ubicació fora de la teva
-// pròpia zona horària, encara que hi hagués un model HD real actiu.
-// [FIX PRECISIÓ] Un cop eliminat aquell gate, va sortir a la llum un segon
-// motiu real: per a moltes zones (EUA/HRRR, Japó/JMA...) el propi "best_match"
-// d'Open-Meteo ja escull el model regional com a font — els valors hi
-// coincideixen gairebé exacte. Inicialment això també suspenia el widget
-// ('redundant'), però l'usuari va preferir que es mantingués actiu i mostrés
-// la comparació igualment (Δ0, "Alineat") en lloc d'amagar-lo.
-// [NETEJA] El motiu 'redundant' es va mantenir després d'això només per a la
-// finestra de càrrega/error del model global — però durant la càrrega normal
-// (sub-segon, cada canvi d'ubicació) dir "redundant" hi era directament fals,
-// ja que encara no hi havia cap dada per comparar. Ara aquesta finestra de
-// càrrega la cobreix ConsensusLoadingWidget, i aquest component només tracta
-// el cas real restant: la petició ha fallat de debò ('unavailable').
+// Fins al 03/12/2026, 'unavailable' volia dir que la petició a part del best_match havia fallat; ara la comparació surt de
+// la mateixa previsió (vegeu ConsensusSection) i només falla si no hi ha dades del model regional o dels globals.
 const translations = {
   ca: {
-    title: 'Model regional contra el global',
+    title: "Què hi veu l'alta resolució",
     badge: { 'no-coverage': 'Cobertura Global', unavailable: 'Comparació No Disponible' },
     description: {
       'no-coverage': "Aquí no arriba cap model d'alta resolució: la previsió ja surt dels models globals i no hi ha cap model regional per comparar-hi. L'acord entre els globals és als gràfics de dalt.",
-      unavailable: "No s'ha pogut obtenir la comparació amb el model global en aquest moment. Torna-ho a provar més tard."
+      unavailable: "Ara mateix la previsió no porta les dades del model d'alta resolució o dels models globals, i no hi ha res a comparar. Quan s'actualitzi la previsió, tornarà a sortir."
     },
     action: { 'no-coverage': 'Mode global en ús', unavailable: 'Sense comparació' }
   },
   es: {
-    title: 'Modelo regional frente al global',
+    title: 'Qué ve la alta resolución',
     badge: { 'no-coverage': 'Cobertura Global', unavailable: 'Comparación No Disponible' },
     description: {
       'no-coverage': "Aquí no llega ningún modelo de alta resolución: la previsión ya sale de los modelos globales y no hay ningún modelo regional con el que compararla. El acuerdo entre los globales está en los gráficos de arriba.",
-      unavailable: "No se ha podido obtener la comparación con el modelo global en este momento. Vuelve a intentarlo más tarde."
+      unavailable: "Ahora mismo la previsión no trae los datos del modelo de alta resolución o de los modelos globales, y no hay nada que comparar. Cuando se actualice la previsión, volverá a salir."
     },
     action: { 'no-coverage': 'Modo global en uso', unavailable: 'Sin comparación' }
   },
   en: {
-    title: 'Regional model vs global',
+    title: 'What high resolution sees',
     badge: { 'no-coverage': 'Global Coverage', unavailable: 'Comparison Unavailable' },
     description: {
       'no-coverage': "No high-resolution model covers this place: the forecast already comes from the global models, so there is no regional model to compare. The agreement between the global models is shown in the charts above.",
-      unavailable: "Could not retrieve the global model comparison right now. Please try again later."
+      unavailable: "Right now the forecast lacks the high-resolution or the global model data, so there is nothing to compare. It will come back when the forecast updates."
     },
     action: { 'no-coverage': 'Global mode in use', unavailable: 'No comparison' }
   },
   fr: {
-    title: 'Modèle régional face au global',
+    title: 'Ce que voit la haute résolution',
     badge: { 'no-coverage': 'Couverture Globale', unavailable: 'Comparaison Indisponible' },
     description: {
       'no-coverage': "Aucun modèle haute résolution ne couvre ce lieu : la prévision vient déjà des modèles globaux et il n'y a pas de modèle régional à comparer. L'accord entre les modèles globaux est dans les graphiques ci-dessus.",
-      unavailable: "Impossible d'obtenir la comparaison avec le modèle global pour le moment. Réessayez plus tard."
+      unavailable: "Pour le moment, la prévision n'a pas les données du modèle haute résolution ou des modèles globaux : rien à comparer. Cela reviendra à la prochaine mise à jour de la prévision."
     },
     action: { 'no-coverage': 'Mode global en cours', unavailable: 'Aucune comparaison' }
   }
