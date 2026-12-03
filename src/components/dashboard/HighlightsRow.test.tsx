@@ -38,6 +38,18 @@ describe('HighlightsRow → els destacats d\'Ara', () => {
         expect(rows.map((li) => li.textContent)).toEqual(['Pression1007 hPa', 'AirBona', 'LuneCreixent', 'Visibilité40 km']);
     });
 
+    // A 320 px, el valor tenia una columna de 96 px i el titular del planeta hi feia 5 línies. Ara, si no hi cap sencer,
+    // baixa sota l'etiqueta (la disposició la fa el navegador; aquí es comprova que l'estructura ho permet).
+    it("l'etiqueta i el valor poden fer dues línies: el valor no queda tancat en una columna estreta", () => {
+        render(<HighlightsRow items={items.slice(0, 1)} strings={TRANSLATIONS.ca.tabs} onGoTo={() => {}} onOpenPlanet={() => {}} />);
+        const value = screen.getByText('Cicló de categoria 5');
+        const pair = value.parentElement!;
+        expect(pair.className).toContain('flex-wrap');
+        expect(value.className).toContain('grow');
+        expect(value.className).not.toContain('min-w-0');
+        expect(screen.getByText('Planeta').className).toContain('w-[5.25rem]');
+    });
+
     it('sense valor, la lectura fa servir el text sencer', () => {
         render(<HighlightsRow items={[{ key: 'pressure', text: 'Pressió 1007 hPa' }]} strings={TRANSLATIONS.ca.tabs} onGoTo={() => {}} onOpenPlanet={() => {}} />);
         expect(screen.getByRole('listitem').textContent).toBe('PressióPressió 1007 hPa');

@@ -2,9 +2,9 @@
 // Els destacats d'Ara (interfície per pestanyes): pressió, aire, lluna, visibilitat i, els dies que n'hi ha, el fenomen
 // del planeta (utils/detailTeaser.ts), amb el mateix valor que el seu giny. Cada fila porta a la pestanya on hi ha el
 // giny; la del planeta, com sempre, n'obre la fitxa.
-// Una llista de lectures, com un panell d'instruments: l'etiqueta en mono a l'esquerra i el valor a la dreta. Abans eren
-// xips de mida diferent que feien files desiguals (1-2-1) i en lletra normal, l'única peça d'Ara fora del llenguatge de
-// la targeta.
+// Una llista de lectures, com un panell d'instruments: l'etiqueta en mono a l'esquerra i el valor a la dreta (o a sota,
+// si no hi cap). Abans eren xips de mida diferent que feien files desiguals (1-2-1) i en lletra normal, l'única peça
+// d'Ara fora del llenguatge de la targeta.
 // Sense blur, filtres ni animacions contínues (mòbils modestos).
 import { ChevronRight, Eye, Flame, Gauge, Leaf, Moon, Mountain, Thermometer, Waves, Wind } from 'lucide-react';
 import type { TranslationType } from '../../translations';
@@ -82,9 +82,17 @@ export function HighlightsRow({ items, strings, onGoTo, onOpenPlanet }: Highligh
                 aria-label={entry ? `${label}: ${value}` : `${label} ${value} · ${strings[tab]}`}
                 className="w-full min-h-[46px] px-3.5 py-2 flex items-center gap-2.5 text-left cursor-pointer transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400/60"
               >
-                <Icon aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${tone}`} />
-                <span className={`w-[6.5rem] shrink-0 font-mono text-[10px] font-black uppercase tracking-[0.15em] ${tone}`}>{label}</span>
-                <span className="flex-1 min-w-0 text-sm font-bold leading-snug text-slate-100">{value}</span>
+                {/* El valor va al costat de l'etiqueta si hi cap sencer; si no (el titular del planeta, una fase de la lluna
+                    llarga a 320 px), baixa a sota i fa servir tota l'amplada de la fila. Abans es quedava a la columna
+                    del valor: a 320 px, 96 px d'ample, i el titular del planeta hi feia 5 línies. */}
+                <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span className="flex items-center gap-2.5 shrink-0">
+                    <Icon aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${tone}`} />
+                    {/* L'etiqueta més llarga («VISIBILITAT») fa 77 px: al mòbil, 84 px de columna; a partir de 640 px, 104. */}
+                    <span className={`w-[5.25rem] sm:w-[6.5rem] font-mono text-[10px] font-black uppercase tracking-[0.15em] ${tone}`}>{label}</span>
+                  </span>
+                  <span className="grow text-sm font-bold leading-snug text-slate-100">{value}</span>
+                </span>
                 <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-slate-500" />
               </button>
             </li>
