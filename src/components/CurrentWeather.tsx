@@ -16,6 +16,7 @@ import { formatCoordsText, googleMapsDirectionsLink, googleMapsLink, type Shared
 import { MainTemperatureDisplay } from './current-weather/MainTemperatureDisplay';
 import { WeatherStatsGrid } from './current-weather/WeatherStatsGrid';
 import { WeatherActionButtons } from './current-weather/WeatherActionButtons';
+import { PlaceActions } from './current-weather/PlaceActions';
 import { MATRIX_BG_RESPONSIVE as MATRIX_BG } from './widgets/widgetStyles';
 import { useMinWidth } from './solar/useMinWidth';
 import { localizeCountryName } from '../utils/countryName';
@@ -204,6 +205,7 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
         {/* Matriu Tàctica de Fons */}
         <div className={MATRIX_BG}></div>
 
+
         {/* 
           SPATIAL UI / ESTALVI D'ENERGIA: 
           Els blurs extrems i les mescles de color es restringeixen a escriptori ('md:block').
@@ -223,8 +225,8 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
             modelLabel={weather.meta.regionalModelLabel as string | null}
             elevation={parseMetric(rawData.elevation) ?? parseMetric(weatherMeta.elevation)}
             sharedPosition={sharedPosition}
-            onShare={props.onShare}
-            shareLabel={uiText.share.button}
+            altitudeLabel={uiText.altitude}
+            reserveActionsSpace
             globalModelLabel={uiText.globalModelBadge}
             globalModelHint={uiText.globalModelHint}
             regionalBadgeElsewhere={Boolean(regionalAccess)}
@@ -235,6 +237,20 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
             {temperatureDisplay}
           </div>
         </div>
+
+        {/* Les accions del lloc (desar-lo i compartir-lo), juntes a la cantonada de dalt a la dreta: al mòbil, a l'alçada
+            de les insígnies (que els deixen lloc); a 768 px o més, a la cantonada de la columna de la dreta. Abans
+            Compartir era al final de la columna esquerra (al PC, al mig de la targeta) i l'estrella al peu, al costat
+            de «Hora a hora». */}
+        <PlaceActions
+          className="absolute z-30 top-4 right-4 sm:top-6 sm:right-6 md:top-10 md:right-10"
+          groupLabel={uiText.placeActions}
+          isFavorite={props.isFavorite}
+          onToggleFavorite={props.onToggleFavorite}
+          favoriteLabels={{ add: uiText.addFavorite, remove: uiText.removeFavorite }}
+          onShare={props.onShare}
+          shareLabel={uiText.share.button}
+        />
 
         {/* RIGHT COLUMN: Icon, Grid & Actions */}
         <div className="w-full md:w-[320px] flex flex-col gap-4 z-10 shrink-0 mt-0 relative md:[transform:translateZ(20px)]">
@@ -256,17 +272,17 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
             compact={iconBesideTemp}
           />
 
-          <div className="mt-2 md:mt-0">
-            <WeatherActionButtons
-              onShowRadar={props.onShowRadar}
-              onShowRegionalModel={props.onShowRegionalModel}
-              regionalAccess={regionalAccess}
-              isFavorite={props.isFavorite}
-              onToggleFavorite={props.onToggleFavorite}
-              favoriteLabels={{ add: uiText.addFavorite, remove: uiText.removeFavorite }}
-              showRadar={!props.hideRadarButton}
-            />
-          </div>
+          {/* Radar (sense pestanyes) i «Hora a hora». L'estrella ja no hi és: va amb Compartir, a dalt (PlaceActions). */}
+          {(!props.hideRadarButton || regionalAccess) && (
+            <div className="mt-2 md:mt-0">
+              <WeatherActionButtons
+                onShowRadar={props.onShowRadar}
+                onShowRegionalModel={props.onShowRegionalModel}
+                regionalAccess={regionalAccess}
+                showRadar={!props.hideRadarButton}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>

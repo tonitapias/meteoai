@@ -6,29 +6,41 @@ import { TRANSLATIONS } from '../../translations';
 import type { DetailTeaserItem } from '../../utils/detailTeaser';
 
 const items: DetailTeaserItem[] = [
-    { key: 'planet', text: 'Cicló de categoria 5', compactText: 'cicló', entry: { kind: 'cyclone', id: 'E1' }, icon: 'cyclone' },
-    { key: 'pressure', text: 'Pressió 1007 hPa' },
-    { key: 'air', text: "Qualitat de l'aire bona" },
-    { key: 'moon', text: 'Creixent' },
-    { key: 'visibility', text: 'Visibilitat 40 km' },
+    { key: 'planet', text: 'Cicló de categoria 5', value: 'Cicló de categoria 5', compactText: 'cicló', entry: { kind: 'cyclone', id: 'E1' }, icon: 'cyclone' },
+    { key: 'pressure', text: 'Pressió 1007 hPa', value: '1007 hPa' },
+    { key: 'air', text: "Qualitat de l'aire bona", value: 'Bona' },
+    { key: 'moon', text: 'Creixent', value: 'Creixent' },
+    { key: 'visibility', text: 'Visibilitat 40 km', value: '40 km' },
 ];
 
 describe('HighlightsRow → els destacats d\'Ara', () => {
-    it('cada xip porta a la pestanya del seu giny; el del planeta n\'obre la fitxa', () => {
+    it('cada lectura porta a la pestanya del seu giny; la del planeta n\'obre la fitxa', () => {
         const onGoTo = vi.fn();
         const onOpenPlanet = vi.fn();
         render(<HighlightsRow items={items} strings={TRANSLATIONS.ca.tabs} onGoTo={onGoTo} onOpenPlanet={onOpenPlanet} />);
         expect(screen.getByRole('navigation', { name: 'Destacats' })).toBeTruthy();
 
         fireEvent.click(screen.getByRole('button', { name: 'Pressió 1007 hPa · Detall' }));
-        fireEvent.click(screen.getByRole('button', { name: "Qualitat de l'aire bona · Detall" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Aire Bona · Detall' }));
         fireEvent.click(screen.getByRole('button', { name: 'Visibilitat 40 km · Detall' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Creixent · Cel' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lluna Creixent · Cel' }));
         expect(onGoTo.mock.calls.map(([tab]) => tab)).toEqual(['detail', 'detail', 'detail', 'sky']);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Cicló de categoria 5' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Planeta: Cicló de categoria 5' }));
         expect(onOpenPlanet).toHaveBeenCalledWith({ kind: 'cyclone', id: 'E1' });
         expect(onGoTo).toHaveBeenCalledTimes(4);
+    });
+
+    // Auditoria d'Ara del 03/12/2026: eren xips de mida diferent en files desiguals; ara, una llista de lectures.
+    it('una llista: l\'etiqueta de cada lectura en l\'idioma i el valor sol', () => {
+        render(<HighlightsRow items={items.slice(1)} strings={TRANSLATIONS.fr.tabs} onGoTo={() => {}} onOpenPlanet={() => {}} />);
+        const rows = screen.getAllByRole('listitem');
+        expect(rows.map((li) => li.textContent)).toEqual(['Pression1007 hPa', 'AirBona', 'LuneCreixent', 'Visibilité40 km']);
+    });
+
+    it('sense valor, la lectura fa servir el text sencer', () => {
+        render(<HighlightsRow items={[{ key: 'pressure', text: 'Pressió 1007 hPa' }]} strings={TRANSLATIONS.ca.tabs} onGoTo={() => {}} onOpenPlanet={() => {}} />);
+        expect(screen.getByRole('listitem').textContent).toBe('PressióPressió 1007 hPa');
     });
 
     it('sense valors, no pinta res', () => {

@@ -1,7 +1,8 @@
 // src/components/current-weather/CurrentWeatherHeader.test.tsx
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { CurrentWeatherHeader, type SharedPositionInfo } from './CurrentWeatherHeader';
+import { locationTitleSize } from '../../utils/locationTitleSize';
 import { TRANSLATIONS, type Language } from '../../translations';
 import { formatCoordsText, googleMapsDirectionsLink, googleMapsLink } from '../../utils/placeLink';
 
@@ -56,29 +57,57 @@ describe('CurrentWeatherHeader: posició compartida', () => {
     });
 });
 
-describe('CurrentWeatherHeader: botó Compartir', () => {
-    it("a dalt a la dreta, al costat de les insígnies (no a la fila d'accions), amb l'etiqueta de l'idioma", () => {
-        const onShare = vi.fn();
-        render(<CurrentWeatherHeader locationName="Girona" country="Espanya" modelLabel="AROME HD" onShare={onShare} shareLabel={TRANSLATIONS.fr.share.button} />);
-
-        const button = screen.getByRole('button', { name: 'Partager ce lieu' });
-        // Mateixa fila que les insígnies (el país i el model): és el seu germà, no és dins del títol.
-        expect(button.parentElement).toContainElement(screen.getByText('Espanya'));
-        fireEvent.click(button);
-        expect(onShare).toHaveBeenCalledTimes(1);
+// Auditoria d'Ara del 03/12/2026: l'altitud era el tercer element de la fila de l'hora i, a 320 px, baixava sola a una
+// segona línia amb un separador penjat. Ara va dins de la insígnia del lloc. El botó Compartir ha passat a PlaceActions.
+describe('CurrentWeatherHeader: altitud a la insígnia del lloc', () => {
+    it("la insígnia del país diu l'altitud, amb el nom per al lector de pantalla", () => {
+        render(<CurrentWeatherHeader locationName="Girona" country="Espanya" modelLabel={null} elevation={76.4} altitudeLabel="Altitud" time="10:00" date="03/12/2026" />);
+        const badge = screen.getByText('Espanya').parentElement!;
+        expect(badge).toContainElement(screen.getByText('76 m'));
+        expect(badge.textContent).toContain('Altitud 76 m');
+        // La fila de l'hora només porta l'hora i la data.
+        const timeRow = screen.getByText('10:00').parentElement!;
+        expect(timeRow.textContent).not.toContain(' m');
     });
 
-    it("també amb una posició rebuda (la insígnia llarga i un model de nom llarg poden fer dues línies; el botó no es mou)", () => {
-        render(<CurrentWeatherHeader locationName="Viena" modelLabel="GeoSphere AT" sharedPosition={sharedPosition('ca')} onShare={vi.fn()} />);
-        const button = screen.getByRole('button', { name: 'Compartir aquest lloc' });
-        const badges = screen.getByText('Posició compartida').closest('div')!.parentElement!;
-        expect(badges.className).toContain('flex-wrap');
-        expect(button.parentElement).toContainElement(badges);
+    // "Posició compartida" ja omple el distintiu: a 320 px, l'altitud s'hi partia ("78 / M").
+    it('amb una posició rebuda, va al costat de les coordenades', () => {
+        render(<CurrentWeatherHeader locationName="Viena" modelLabel="GeoSphere AT" elevation={190} sharedPosition={sharedPosition('ca')} />);
+        expect(screen.getByText('Posició compartida').parentElement!.textContent).toBe('Posició compartida');
+        const coordsRow = screen.getByText('41.98315, 2.82493').parentElement!;
+        expect(coordsRow).toContainElement(screen.getByText('190 m'));
+        expect(coordsRow.textContent).toContain('Altitud 190 m');
     });
 
-    it('sense onShare no hi ha botó', () => {
-        render(<CurrentWeatherHeader locationName="Girona" modelLabel={null} />);
+    it("sense altitud vàlida, cap xifra ni separador", () => {
+        render(<CurrentWeatherHeader locationName="Girona" country="Espanya" modelLabel={null} elevation={null} />);
+        expect(screen.getByText('Espanya').parentElement!.textContent).toBe('Espanya');
+    });
+
+    it("no hi ha cap botó a la capçalera (l'estrella i Compartir són a PlaceActions)", () => {
+        render(<CurrentWeatherHeader locationName="Girona" modelLabel={null} reserveActionsSpace />);
         expect(screen.queryByRole('button')).toBeNull();
+    });
+});
+
+describe('locationTitleSize: el nom no es parteix a mitja paraula', () => {
+    it('noms curts, la mida gran de sempre (també a la tauleta)', () => {
+        expect(locationTitleSize('Girona')).toBe('text-4xl md:text-6xl');
+        expect(locationTitleSize('Reus')).toBe('text-4xl md:text-6xl');
+    });
+
+    // "BARCELO / NA" a la tauleta: 9 lletres a 60 px no hi cabien.
+    it('com més llarga la paraula més llarga, més petita la lletra', () => {
+        expect(locationTitleSize('Sabadell')).toBe('text-4xl md:text-5xl lg:text-6xl');
+        expect(locationTitleSize('Barcelona')).toBe('text-4xl lg:text-6xl xl:text-[3.5rem]');
+        expect(locationTitleSize('Vilafranca del Penedès')).toBe('text-[2rem] sm:text-4xl lg:text-6xl xl:text-5xl');
+        expect(locationTitleSize('Castelldefels')).toBe('text-[1.75rem] sm:text-[2rem] lg:text-5xl xl:text-4xl');
+        expect(locationTitleSize('Llanfairpwllgwyngyll')).toBe('text-2xl sm:text-[1.75rem] lg:text-4xl xl:text-[2rem]');
+    });
+
+    it('compta per paraules (els guionets també separen)', () => {
+        expect(locationTitleSize('Sant Feliu de Guíxols')).toBe('text-4xl md:text-5xl lg:text-6xl');
+        expect(locationTitleSize('Castelló-de-la-Plana')).toBe('text-4xl md:text-5xl lg:text-6xl');
     });
 });
 

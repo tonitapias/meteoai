@@ -30,6 +30,8 @@ describe('buildDetailTeaser', () => {
         expect(items[1].text).toBe("Qualitat de l'aire raonable");
         expect(items[2].text).toBe(getMoonPhaseName(getMoonPhase(new Date(NOW)), 'ca'));
         expect(items[3].text).toBe('Visibilitat 42,3 km');
+        // El valor sol, per a la llista de lectures d'Ara (HighlightsRow): la xifra i la unitat, l'estat amb majúscula inicial.
+        expect(items.map((i) => i.value)).toEqual(['1019 hPa', 'Raonable', items[2].text, '42,3 km']);
     });
 
     it("el nivell d'aire i la fase lunar coincideixen amb el que pinten els ginys", () => {
@@ -56,7 +58,7 @@ describe('buildDetailTeaser', () => {
         const planet = { text: 'Tifó de categoria 4 al Pacífic', compactText: 'tifó de categoria 4 al Pacífic' };
         const items = buildDetailTeaser({ ...BASE, planet });
         expect(items.map((i) => i.key)).toEqual(['planet', 'pressure', 'air', 'moon', 'visibility']);
-        expect(items[0]).toEqual({ key: 'planet', ...planet });
+        expect(items[0]).toEqual({ key: 'planet', ...planet, value: planet.text });
         expect(buildDetailTeaser({ ...BASE, planet: null })[0].key).toBe('pressure');
     });
 

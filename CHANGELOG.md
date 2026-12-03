@@ -1,8 +1,18 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.73.0...v3.74.0](https://github.com/tonitapias/meteoai/compare/v3.73.0...v3.74.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.74.0...v3.75.0](https://github.com/tonitapias/meteoai/compare/v3.74.0...v3.75.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 📐 Novetats de la v3.75.0: la pestanya Ara, endreçada
+
+- **La capçalera del mòbil, en una sola fila.** Abans eren dues files (la marca i l'engranatge a dalt, Inici i el cercador a sota) i, amb l'aire que deixaven, «Hora a hora» quedava sota la barra de pestanyes. Ara el logotip, el cercador i l'engranatge caben en una fila, la targeta puja uns 100 px i «Hora a hora» es veu en obrir l'app. Al mòbil, el logotip és el botó Inici; a partir de 768 px hi ha la marca, la casa amb «Inici», el cercador i l'engranatge, com abans.
+- **L'estrella dels favorits, amb Compartir.** L'estrella era a baix de la targeta, al costat de «Hora a hora» i amb la mateixa pell, i semblava que marqués el model. Ara l'estrella i Compartir fan una sola peça a dalt a la dreta de la targeta, al costat del nom del lloc, i un lloc desat es veu en ambre. «Hora a hora» va sol, a tota l'amplada i en una línia.
+- **L'altitud, a la insígnia del lloc** («ESPANYA · 25 M»): a 320 px ja no baixa sola a una segona línia amb un separador penjat. Amb una posició rebuda, va al costat de les coordenades.
+- **El nom del lloc no es parteix a mitja paraula.** A la tauleta, Barcelona sortia «BARCELO / NA». Ara la lletra es fa més petita com més llarga és la paraula més llarga del nom; els noms curts conserven la mida gran.
+- **Les 24 hores, més netes.** El títol «Evolució horària» fa una sola línia i la llegenda de les xifres («% probabilitat · mm quantitat») passa al peu, al costat d'«Alta resolució ›». Abans, a 375 px, tots dos feien dues línies.
+- **Els destacats, com un panell d'instruments.** La pressió, l'aire, la lluna i la visibilitat eren xips de mida diferent en files desiguals; ara són una llista de lectures, amb l'etiqueta a l'esquerra («PRESSIÓ») i el valor a la dreta («1031 hPa»). Cada fila continua portant a la pestanya del seu giny.
+- Als quatre idiomes.
 
 ## 🕐 Novetats de la v3.74.0: el botó hora a hora
 

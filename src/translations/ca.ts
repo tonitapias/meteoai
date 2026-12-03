@@ -250,7 +250,13 @@ export const ca = {
     highlights: "Destacats",
     teaserPressure: "Pressió {v} hPa",
     teaserAir: "Qualitat de l'aire {v}",
-    teaserVisibility: "Visibilitat {v} km"
+    teaserVisibility: "Visibilitat {v} km",
+    // Etiquetes de la llista de destacats d'Ara (una lectura per fila: etiqueta i valor).
+    readoutPressure: "Pressió",
+    readoutAir: "Aire",
+    readoutMoon: "Lluna",
+    readoutVisibility: "Visibilitat",
+    readoutPlanet: "Planeta"
   },
   directions: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
   preciseRain: "Previsió Immediata (1h)",
@@ -571,6 +577,9 @@ export const ca = {
   freezingLevelAt: "Isoterma 0ºC a",
   addFavorite: "Afegir als favorits",
   removeFavorite: "Eliminar favorit",
+  // Grup de l'estrella i Compartir, a dalt a la dreta de la targeta d'Ara; i el nom de l'altitud del distintiu del lloc.
+  placeActions: "Aquest lloc",
+  altitude: "Altitud",
   myLocation: "La meva ubicació",
   openExternal: "Obrir fora",
   openBrowser: "Obrir en navegador extern",
@@ -682,6 +691,7 @@ export const ca = {
     globalModel: "Global",
     regionalModelTitle: "Model regional d'alta resolució d'aquesta ubicació",
     globalModelTitle: "Aquí no hi ha model regional: previsió dels models mundials",
-    versionTitle: "Versió de l'app"
+    versionTitle: "Versió de l'app",
+    devMode: "Mode dev"
   }
 };

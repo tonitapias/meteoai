@@ -20,7 +20,6 @@ interface HeaderTranslations {
   favorites: string;
   recents: string;
   results: string;
-  devMode: string;
   locationTitle: string;
   useCurrentLocation: string;
   clearSearch: string;
@@ -37,7 +36,6 @@ const DEFAULT_HEADER_TRANSLATIONS: Record<Language, HeaderTranslations> = {
     favorites: "FAVORITS",
     recents: "RECENTS",
     results: "RESULTATS",
-    devMode: "MODE DEV",
     locationTitle: "Localització",
     useCurrentLocation: "Utilitzar la meva ubicació actual",
     clearSearch: "Esborrar cerca"
@@ -51,7 +49,6 @@ const DEFAULT_HEADER_TRANSLATIONS: Record<Language, HeaderTranslations> = {
     favorites: "FAVORITOS",
     recents: "RECIENTES",
     results: "RESULTADOS",
-    devMode: "MODO DEV",
     locationTitle: "Localización",
     useCurrentLocation: "Usar mi ubicación actual",
     clearSearch: "Borrar búsqueda"
@@ -65,7 +62,6 @@ const DEFAULT_HEADER_TRANSLATIONS: Record<Language, HeaderTranslations> = {
     favorites: "FAVORIS",
     recents: "RÉCENTS",
     results: "RÉSULTATS",
-    devMode: "MODE DÉV",
     locationTitle: "Localisation",
     useCurrentLocation: "Utiliser ma position actuelle",
     clearSearch: "Effacer la recherche"
@@ -79,7 +75,6 @@ const DEFAULT_HEADER_TRANSLATIONS: Record<Language, HeaderTranslations> = {
     favorites: "FAVORITES",
     recents: "RECENT",
     results: "RESULTS",
-    devMode: "DEV MODE",
     locationTitle: "Location",
     useCurrentLocation: "Use my current location",
     clearSearch: "Clear search"
@@ -98,7 +93,6 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
   const onSearch = actions.fetchWeatherByCoords;
   const { getCoordinates } = useGeoLocation();
   const loading = state.loading;
-  const onDebugToggle = actions.toggleDebug;
 
   // Risc Zero: Prioritzem l'idioma i traduccions del context. Ignorem props exteriors desactualitzades.
   const activeLang: Language = (flags.lang as Language) || propLang || 'ca';
@@ -125,24 +119,8 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
     return () => { mountedRef.current = false; };
   }, []);
 
-  // --- LÒGICA DEBUG MODE (5 CLICS) ---
-  const [debugClicks, setDebugClicks] = useState(0);
-
-  useEffect(() => {
-    if (debugClicks === 0) return;
-    const timer = setTimeout(() => setDebugClicks(0), 2000);
-    return () => clearTimeout(timer);
-  }, [debugClicks]);
-
-  const handleTitleClick = () => {
-    const newCount = debugClicks + 1;
-    setDebugClicks(newCount);
-    
-    if (newCount === 5) {
-      if (onDebugToggle) onDebugToggle();
-      setDebugClicks(0);
-    }
-  };
+  // El mode depuració (5 tocs) era a la marca; ara la marca del mòbil és el botó Inici i els 5 tocs són a la versió del
+  // peu (vegeu Footer).
 
   // ============================================================================
   // DOCTRINA RISC ZERO: FUSIÓ DE DICCIONARI BLINDADA
@@ -271,9 +249,10 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
 
 
   return (
-    // Mòbil: marca i engranatge a la primera fila, Inici i cercador a la segona. PC: marca, Inici i cercador, i
-    // l'engranatge, en una fila.
-    <header className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 md:gap-x-4 gap-y-3 z-50 relative py-2 sm:py-0">
+    // Una sola franja a totes les amplades. Mòbil: el logotip (que fa d'Inici), el cercador i l'engranatge; abans eren
+    // dues files (marca i engranatge, Inici i cercador) que, amb l'aire de sota, s'enduien 164 px i deixaven «Hora a
+    // hora» sota la barra de pestanyes. PC (768 px o més): la marca, Inici amb el seu nom, el cercador i l'engranatge.
+    <header className="w-full flex flex-nowrap items-center justify-between gap-2 md:gap-x-4 z-50 relative">
 
       {/* CSS INTERN PEL GLASSMORPHISM AVANÇAT */}
       <style>{`
@@ -283,46 +262,40 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
         }
       `}</style>
 
-      {/* LOGO I TÍTOL (Efecte Insígnia 3D) */}
-      <div
-        onClick={handleTitleClick}
-        className="flex items-center gap-3 opacity-90 hover:opacity-100 select-none cursor-pointer group transition-all shrink-0 order-0 relative z-10"
-      >
-          {/* Contenidor Insígnia Físic */}
-          <div className="relative p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-gradient-to-br from-white/10 to-transparent border border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),_0_4px_10px_rgba(0,0,0,0.5)] group-hover:border-sky-400/50 group-hover:shadow-[0_0_20px_rgba(56,189,248,0.3)] transition-all duration-500">
-             <div className="absolute inset-0 bg-sky-500/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity rounded-xl"></div>
-             <img 
+      {/* MARCA (només PC): el logotip en la seva insígnia i el nom. Al mòbil el logotip és el botó Inici. */}
+      <div className="hidden md:flex items-center gap-3 opacity-90 select-none shrink-0 relative z-10">
+          <div className="relative p-2 rounded-2xl bg-gradient-to-br from-white/10 to-transparent border border-white/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),_0_4px_10px_rgba(0,0,0,0.5)]">
+             <img
                 src={`${import.meta.env.BASE_URL}maskable-icon.png`}
                 alt="Logo MeteoToni AI"
-                className="w-7 h-7 sm:w-8 sm:h-8 relative z-10 transition-transform duration-500 group-hover:scale-110 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+                className="w-8 h-8 relative z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
                 onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none'; 
+                    (e.target as HTMLImageElement).style.display = 'none';
                 }}
              />
           </div>
-          
-          <div className="flex flex-col items-start">
-             <span className="text-[10px] sm:text-xs font-black tracking-[0.3em] text-slate-300 group-hover:text-white transition-colors drop-shadow-md">METEOTONI AI</span>
-             {debugClicks > 0 && debugClicks < 5 && (
-                 <span className="text-[10px] text-emerald-400 font-mono font-bold tracking-widest bg-emerald-950/60 border border-emerald-500/30 px-1.5 py-0.5 rounded animate-pulse mt-0.5 shadow-[0_0_10px_rgba(52,211,153,0.2)]">
-                     {dict.devMode}: {5 - debugClicks}
-                 </span>
-             )}
-          </div>
+          <span className="text-xs font-black tracking-[0.3em] text-slate-300 drop-shadow-md">METEOTONI AI</span>
       </div>
 
-      {/* BOTÓ INICI + BARRA DE CERCA. Inici a l'esquerra del cercador: a 375 px no cap a la primera fila (marca i xip).
-          Màxim = el del cercador (max-w-2xl) + el botó i l'espai (3.25rem). */}
-      <div className="basis-full md:basis-auto md:flex-1 w-full md:max-w-[45.25rem] md:ml-auto flex items-stretch gap-2 order-2 md:order-1">
+      {/* BOTÓ INICI + BARRA DE CERCA. Màxim = el del cercador (max-w-2xl) + el botó i l'espai (3.25rem). */}
+      <div className="flex-1 min-w-0 md:max-w-[45.25rem] md:ml-auto flex items-stretch gap-2">
+      {/* Inici. Mòbil: el logotip, sense caixa (torna a la benvinguda, com la marca de qualsevol lloc). PC: la casa i el
+          nom, amb la caixa de sempre. El nom accessible és el mateix a totes les amplades. */}
       <button
         type="button"
         onClick={actions.goHome}
-        className="header-glass shrink-0 min-w-[44px] min-h-[44px] px-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-black/40 text-slate-300 shadow-lg transition-colors hover:border-sky-400/40 hover:bg-black/50 hover:text-sky-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+        className="shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 rounded-2xl text-slate-300 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 md:px-3 md:border md:border-white/10 md:bg-gradient-to-br md:from-white/[0.05] md:to-white/[0.01] md:shadow-lg md:hover:border-sky-400/40 md:hover:bg-black/50 md:hover:text-sky-300"
         title={contextT.home.aria}
         aria-label={contextT.home.aria}
       >
-          <House aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5" />
-          <span className="hidden sm:inline text-xs sm:text-sm font-mono font-bold uppercase tracking-wider">{contextT.home.button}</span>
+          <img
+              src={`${import.meta.env.BASE_URL}maskable-icon.png`}
+              alt=""
+              aria-hidden="true"
+              className="md:hidden w-[34px] h-[34px] rounded-[10px] ring-1 ring-white/15 shadow-[0_2px_8px_rgba(0,0,0,0.7)]"
+          />
+          <House aria-hidden="true" className="hidden md:block w-5 h-5" />
+          <span className="hidden md:inline text-sm font-mono font-bold uppercase tracking-wider">{contextT.home.button}</span>
       </button>
 
       {/* BARRA DE CERCA (Spatial UI) */}
@@ -380,10 +353,12 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
               type="button"
               onClick={handleLocationClick}
               disabled={loading || isLocating}
-              className={`p-2.5 sm:p-3 rounded-xl border transition-all duration-300 group relative overflow-hidden cursor-pointer
-                ${isLocating 
-                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.2)]' 
-                    : 'bg-black/40 border-white/5 hover:bg-sky-500/20 text-slate-400 hover:text-sky-400 hover:border-sky-500/40 hover:shadow-[0_0_15px_rgba(56,189,248,0.2)]'
+              // Sense caixa en repòs (abans era una caixa dins de la caixa del cercador): només en passar-hi per sobre i
+              // mentre busca la posició.
+              className={`p-2.5 sm:p-3 rounded-xl border transition-all duration-300 group relative overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60
+                ${isLocating
+                    ? 'bg-amber-500/20 text-amber-400 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
+                    : 'bg-transparent border-transparent hover:bg-sky-500/20 text-slate-400 hover:text-sky-400 hover:border-sky-500/40 hover:shadow-[0_0_15px_rgba(56,189,248,0.2)]'
                 }
               `}
               title={dict.locationTitle}
@@ -477,12 +452,12 @@ export default function Header({ lang: propLang, t: propT }: HeaderProps = {}) {
       </div>
       </div>
 
-      {/* CONFIGURACIÓ (auditoria d'UX del 16/11/2026, B11): idioma, «Com funciona» i buidar la memòria cau. Mateix botó
-          que Inici; al mòbil, a la primera fila al costat de la marca, i al PC, després del cercador. */}
+      {/* CONFIGURACIÓ (auditoria d'UX del 16/11/2026, B11): idioma, «Com funciona» i buidar la memòria cau. Després del
+          cercador, a totes les amplades. */}
       <button
         type="button"
         onClick={() => actions.setShowSettings(true)}
-        className="header-glass shrink-0 order-1 md:order-2 md:self-stretch min-w-[44px] min-h-[44px] px-3 md:px-5 flex items-center justify-center rounded-2xl border border-white/10 bg-black/40 text-slate-300 shadow-lg transition-colors hover:border-sky-400/40 hover:bg-black/50 hover:text-sky-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+        className="header-glass shrink-0 md:self-stretch min-w-[44px] min-h-[44px] px-3 md:px-5 flex items-center justify-center rounded-2xl border border-white/10 bg-black/40 text-slate-300 shadow-lg transition-colors hover:border-sky-400/40 hover:bg-black/50 hover:text-sky-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
         title={contextT.settings.open}
         aria-label={contextT.settings.open}
         aria-haspopup="dialog"

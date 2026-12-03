@@ -51,4 +51,43 @@ describe('Footer', () => {
         expect(confirm).not.toHaveBeenCalled();
         expect(clear).not.toHaveBeenCalled();
     });
+
+    // Auditoria d'Ara del 03/12/2026: la capçalera del mòbil és d'una fila i el logotip hi és el botó Inici; els cinc tocs
+    // que obren el mode de depuració han passat del títol a la versió del peu.
+    it('cinc tocs a la versió obren el mode de depuració, amb el compte enrere', () => {
+        const onDebugToggle = vi.fn();
+        render(<Footer lang="ca" onDebugToggle={onDebugToggle} />);
+        const version = screen.getByTestId('footer-version');
+
+        for (let i = 0; i < 4; i++) fireEvent.click(version);
+        expect(version.textContent).toContain('Mode dev: 1');
+        expect(onDebugToggle).not.toHaveBeenCalled();
+
+        fireEvent.click(version);
+        expect(onDebugToggle).toHaveBeenCalledTimes(1);
+        expect(version.textContent).not.toContain('Mode dev');
+    });
+
+    it('si es deixa de tocar 2 s, el compte torna a començar', () => {
+        vi.useFakeTimers();
+        try {
+            const onDebugToggle = vi.fn();
+            render(<Footer lang="ca" onDebugToggle={onDebugToggle} />);
+            const version = screen.getByTestId('footer-version');
+            for (let i = 0; i < 3; i++) fireEvent.click(version);
+            act(() => { vi.advanceTimersByTime(2100); });
+            expect(version.textContent).not.toContain('Mode dev');
+            for (let i = 0; i < 4; i++) fireEvent.click(version);
+            expect(onDebugToggle).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('sense onDebugToggle, els tocs no fan res', () => {
+        render(<Footer lang="ca" />);
+        const version = screen.getByTestId('footer-version');
+        for (let i = 0; i < 5; i++) fireEvent.click(version);
+        expect(version.textContent).not.toContain('Mode dev');
+    });
 });

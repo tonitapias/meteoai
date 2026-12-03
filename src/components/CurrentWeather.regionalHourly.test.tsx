@@ -67,7 +67,7 @@ describe('CurrentWeather → botó de la previsió hora a hora (model d\'alta re
         renderCard('ca', model('AROME_HD'));
         const button = screen.getByRole('button', { name: /Hora a hora/ });
         expect(button.className).not.toMatch(/emerald|uppercase|tracking-widest/);
-        expect(button.className).toContain('min-h-[44px]');
+        expect(button.className).toContain('min-h-[48px]');
         expect(button.className).toContain('focus-visible:ring-2');
         expect(button.querySelector('svg.lucide-chevron-right')).not.toBeNull();
     });
@@ -75,8 +75,17 @@ describe('CurrentWeather → botó de la previsió hora a hora (model d\'alta re
     it('l\'estrella també fa com a mínim 44 px i té el focus visible', () => {
         renderCard('ca', model('AROME_HD'));
         const star = screen.getByRole('button', { name: 'Afegir als favorits' });
-        expect(star.className).toContain('min-h-[44px]');
+        expect(star.className).toContain('h-11');
         expect(star.className).toContain('focus-visible:ring-2');
+    });
+
+    // Auditoria d'Ara del 03/12/2026: l'estrella al costat de «Hora a hora» semblava que marqués el model.
+    it("l'estrella no fa parella amb el botó del model: és al grup del lloc, a dalt de la targeta", () => {
+        renderCard('ca', model('AROME_HD'));
+        const star = screen.getByRole('button', { name: 'Afegir als favorits' });
+        const hd = screen.getByRole('button', { name: /Hora a hora/ });
+        expect(hd.parentElement).not.toContainElement(star);
+        expect(screen.getByRole('group', { name: 'Aquest lloc' })).toContainElement(star);
     });
 
     it('sense model actiu (la previsió surt dels globals), no hi ha botó i la capçalera diu "Model global"', () => {

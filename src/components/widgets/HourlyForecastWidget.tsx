@@ -50,13 +50,10 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidget
             ) : (
                 <CloudOff className="w-3.5 h-3.5 text-slate-400" />
             )}
-            <span className={`text-[10px] font-black uppercase tracking-[0.25em] transition-colors duration-500 ${hasValidData ? 'text-slate-300' : 'text-slate-400'}`}>
+            <span className={`text-[10px] font-black uppercase tracking-[0.25em] whitespace-nowrap transition-colors duration-500 ${hasValidData ? 'text-slate-300' : 'text-slate-400'}`}>
                 {widgetTitle}
             </span>
          </div>
-         {hasValidData && showLegend && (
-            <span className="text-[10px] font-medium text-slate-400 tracking-wide">{legend}</span>
-         )}
       </div>
       
       {/* Contenidor de Dades: Actua com a barrera si falla la telemetria */}
@@ -135,20 +132,25 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidget
           </div>
       )}
 
-      {/* Segon accés a la previsió hora a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara). Al
-          peu i no a la capçalera, que a 320 px ja fa dues línies (títol i llegenda); com «Tot el detall ›» d'Extrems
-          del planeta. */}
-      {hasValidData && onOpenHighRes && (
-        <div className="relative z-10 flex justify-end border-t border-white/[0.06] px-5">
+      {/* El peu: a l'esquerra, la llegenda de les xifres de sota cada hora; a la dreta, el segon accés a la previsió hora
+          a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara), com «Tot el detall ›» d'Extrems
+          del planeta. Abans la llegenda era a la capçalera, al costat del títol, i a 375 px tots dos feien dues línies. */}
+      {hasValidData && (showLegend || onOpenHighRes) && (
+        <div className="relative z-10 flex items-center justify-between gap-3 min-h-[44px] border-t border-white/[0.06] px-5">
+          {showLegend ? (
+            <span className="min-w-0 py-2 text-[10px] font-medium leading-snug text-slate-400 tracking-wide">{legend}</span>
+          ) : <span aria-hidden="true" />}
+          {onOpenHighRes && (
           <button
             type="button"
             onClick={onOpenHighRes}
             aria-haspopup="dialog"
-            className="inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+            className="shrink-0 inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
           >
             {highResLink}
             <ChevronRight aria-hidden="true" className="w-4 h-4" />
           </button>
+          )}
         </div>
       )}
     </div>

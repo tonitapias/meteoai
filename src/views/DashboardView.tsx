@@ -42,6 +42,7 @@ export default memo(function DashboardView() {
         <Footer
             className="mt-auto relative z-20"
             lang={flags?.lang}
+            onDebugToggle={actions?.toggleDebug}
             regionalModelLabel={isRegionalModelActive(weatherData?.current?.source) ? String(weatherData?.current?.source) : null}
         />
       }
@@ -71,9 +72,9 @@ export default memo(function DashboardView() {
     >
         {/* SPATIAL UI / MOBILE FIRST: 
             Contenidor fluid amb z-index per surar sobre el fons del Layout.
-            Marges adaptatius ajustats per maximitzar aprofitament de pantalla en mòbil (mt-4)
+            Al mòbil, sense marge propi: l'espai fins a la capçalera és el de <main> (16 px)
         */}
-        <div className="relative z-10 flex flex-col flex-1 w-full mt-4 sm:mt-6 md:mt-10">
+        <div className="relative z-10 flex flex-col flex-1 w-full sm:mt-6 md:mt-10">
             <DashboardContent />
         </div>
     </DashboardLayout>

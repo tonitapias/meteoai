@@ -65,7 +65,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         {header}
 
         {/* Slot: Contingut Central */}
-        <main className="mt-6 md:mt-10 flex-1">
+        {/* Mòbil: 16 px fins a la targeta (abans 40, i la capçalera en dues files). */}
+        <main className="mt-4 sm:mt-6 md:mt-10 flex-1">
             {children}
         </main>
 

@@ -14,6 +14,11 @@ export type DetailTeaserKey = 'planet' | 'pressure' | 'air' | 'moon' | 'visibili
 export interface DetailTeaserItem {
   key: DetailTeaserKey;
   text: string;
+  /**
+   * El valor sol, per a la llista de lectures d'Ara (etiqueta a l'esquerra, valor a la dreta; vegeu HighlightsRow):
+   * "1032 hPa", "Moderada", "Minvant", "38,1 km". El del planeta és el titular sencer.
+   */
+  value?: string;
   /** Text curt del fenomen del planeta (de l'antiga línia «Vols més detall?»; ara no es mostra). */
   compactText?: string;
   /** El fenomen del planeta: la fitxa que obre i la icona del seu tipus. */
@@ -50,6 +55,7 @@ export function buildDetailTeaser({ current, aqiCurrent, effectiveCode, nowMs, l
     items.push({
       key: 'planet',
       text: planet.text,
+      value: planet.text,
       compactText: planet.compactText,
       ...(planet.entry ? { entry: planet.entry } : {}),
       ...(planet.icon ? { icon: planet.icon } : {}),
@@ -59,24 +65,30 @@ export function buildDetailTeaser({ current, aqiCurrent, effectiveCode, nowMs, l
   // CircularGauge arrodoneix a l'enter.
   const pressure = current?.pressure_msl;
   if (typeof pressure === 'number' && Number.isFinite(pressure)) {
-    items.push({ key: 'pressure', text: fill(templates.teaserPressure, String(Math.round(pressure))) });
+    const hPa = String(Math.round(pressure));
+    items.push({ key: 'pressure', text: fill(templates.teaserPressure, hPa), value: `${hPa} hPa` });
   }
 
   const aqi = extractAqiData(aqiCurrent);
   if (aqi) {
     const label = AQI_TRANSLATIONS[getAqiSafeLang(lang)][getAqiLevel(aqi)];
-    items.push({ key: 'air', text: fill(templates.teaserAir, label.toLocaleLowerCase(lang)) });
+    const lower = label.toLocaleLowerCase(lang);
+    // La taula del giny va en majúscules ("MODERADA"): a la lectura, "Moderada".
+    const value = lower.charAt(0).toLocaleUpperCase(lang) + lower.slice(1);
+    items.push({ key: 'air', text: fill(templates.teaserAir, lower), value });
   }
 
   // Nom del dia (getNamedMoonPhase): el dia de la plena és "Lluna Plena", com a la targeta Fase lunar.
   const phase = getNamedMoonPhase(new Date(nowMs));
   if (Number.isFinite(phase)) {
-    items.push({ key: 'moon', text: getMoonPhaseName(phase, lang) });
+    const name = getMoonPhaseName(phase, lang);
+    items.push({ key: 'moon', text: name, value: name });
   }
 
   const { meters, bound } = resolveCurrentDisplayVisibility(current, effectiveCode);
   if (meters !== null) {
-    items.push({ key: 'visibility', text: fill(templates.teaserVisibility, formatVisibilityKm(Math.max(0, meters), bound, getAqiSafeLang(lang))) });
+    const km = formatVisibilityKm(Math.max(0, meters), bound, getAqiSafeLang(lang));
+    items.push({ key: 'visibility', text: fill(templates.teaserVisibility, km), value: `${km} km` });
   }
 
   return items;

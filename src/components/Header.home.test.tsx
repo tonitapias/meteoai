@@ -8,11 +8,12 @@ import { TRANSLATIONS, type Language } from '../translations';
 const fetchWeatherByCoords = vi.fn();
 const goHome = vi.fn();
 const setShowSettings = vi.fn();
+const toggleDebug = vi.fn();
 let lang: Language = 'ca';
 
 vi.mock('../context/AppContext', () => ({
     useAppContext: () => ({
-        actions: { fetchWeatherByCoords, goHome, setShowSettings, setViewMode: vi.fn(), toggleDebug: vi.fn() },
+        actions: { fetchWeatherByCoords, goHome, setShowSettings, setViewMode: vi.fn(), toggleDebug },
         state: { loading: false, favorites: [] },
         flags: { lang },
         t: TRANSLATIONS[lang]
@@ -58,6 +59,27 @@ describe('Header: botó Inici', () => {
 
         fireEvent.click(button);
         expect(goHome).toHaveBeenCalledTimes(1);
+    });
+
+    // Auditoria d'Ara del 03/12/2026: al mòbil, el logotip i el cercador feien dues files. Ara el logotip és el botó Inici
+    // (una sola tecla, que a 768 px o més mostra la casa i el text) i tot hi cap en una fila.
+    it('al mòbil, el botó Inici és el logotip; a 768 px o més, la casa i el text', () => {
+        render(<Header />);
+        const button = screen.getByRole('button', { name: "Torna a l'inici" });
+        const logo = button.querySelector('img')!;
+        expect(logo.className).toContain('md:hidden');
+        expect(logo.getAttribute('alt')).toBe('');
+        expect(button.querySelector('svg.lucide-house')!.getAttribute('class')).toContain('hidden md:block');
+        expect(screen.getAllByRole('button', { name: "Torna a l'inici" })).toHaveLength(1);
+    });
+
+    it('la marca METEOTONI AI no és cap botó i cinc tocs no hi fan res (el mode de depuració és al peu)', () => {
+        toggleDebug.mockClear();
+        render(<Header />);
+        const brand = screen.getByText('METEOTONI AI');
+        expect(brand.closest('button')).toBeNull();
+        for (let i = 0; i < 5; i++) fireEvent.click(brand);
+        expect(toggleDebug).not.toHaveBeenCalled();
     });
 
     it("té una àrea tàctil d'almenys 44 px", () => {
