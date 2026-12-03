@@ -58,4 +58,10 @@ describe('Forecast24h — targeta "ARA"', () => {
         render(<Forecast24h data={makeData(false)} lang="ca" />);
         expect(nowCardTemp()).toContain('19°');
     });
+
+    // L'enllaç del peu diu el model que fa servir la previsió (03/12/2026; abans, «Alta resolució ›»).
+    it('el peu porta «Hora a hora · AROME HD ›» amb el model que li passen', () => {
+        render(<Forecast24h data={makeData(true)} lang="ca" onShowRegionalModel={() => {}} regionalModelLabel="AROME HD" />);
+        expect(screen.getByRole('button', { name: 'Hora a hora · AROME HD' })).toBeInTheDocument();
+    });
 });

@@ -544,11 +544,12 @@ export const ca = {
   globalModelBadge: "Model global",
   globalModelHint: "Aquí no arriba cap model d'alta resolució: la previsió surt dels models globals.",
   // La previsió hora a hora del model d'alta resolució (RegionalModelModal): el botó de la targeta d'Ara, amb el model i
-  // la resolució que es fan servir de debò ({model}, {km}), i l'enllaç del peu d'«Evolució horària» (el títol del modal).
+  // la resolució que es fan servir de debò ({model}, {km}), i l'enllaç del peu d'«Evolució horària», amb el model.
+  // Abans l'enllaç deia «Alta resolució», que no s'entenia (03/12/2026); el modal també es diu «Hora a hora».
   regionalHourly: {
     title: "Hora a hora",
     detail: "{model} · {km} km",
-    link: "Alta resolució"
+    link: "Hora a hora · {model}"
   },
   // La marca de l'etiqueta de la targeta quan el tipus de temps el diu el radar (la previsió no hi porta precipitació ara).
   radarSourceMark: "radar",

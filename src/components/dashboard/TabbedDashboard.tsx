@@ -218,7 +218,7 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
 
                 <div className="xl:col-span-3">
                     <Suspense fallback={<SectionSkeleton />}>
-                        <Forecast24h data={weatherData} lang={flags.lang} unit={flags.unit} onShowRegionalModel={showHdModel} />
+                        <Forecast24h data={weatherData} lang={flags.lang} unit={flags.unit} onShowRegionalModel={showHdModel} regionalModelLabel={hdModel?.label} />
                     </Suspense>
                 </div>
             </div>

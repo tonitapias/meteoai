@@ -539,7 +539,7 @@ export const fr = {
   regionalHourly: {
     title: "Heure par heure",
     detail: "{model} · {km} km",
-    link: "Haute résolution"
+    link: "Heure par heure · {model}"
   },
   radarSourceMark: "radar",
   radarSourceHint: "D'après le radar : la prévision n'en annonce pas ici pour l'instant.",

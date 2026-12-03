@@ -13,7 +13,7 @@ const STRIP_TEXT = {
   fr: { legend: '% probabilité · mm quantité', legendSnow: '% probabilité · cm neige', legendBoth: '% probabilité · mm pluie · cm neige', noData: 'PAS DE DONNÉES' },
 } as const;
 
-export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidgetProps) => {
+export const HourlyForecastWidget = ({ data, lang, onOpenHighRes, highResModel }: HourlyWidgetProps) => {
   const stripText = STRIP_TEXT[lang as keyof typeof STRIP_TEXT] ?? STRIP_TEXT.ca;
   const showLegend = Array.isArray(data) && data.some(h => typeof h.precipText === 'string' && h.precipText !== '');
   const texts = Array.isArray(data) ? data.map(h => (typeof h.precipText === 'string' ? h.precipText : '')) : [];
@@ -27,7 +27,10 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidget
       typeof t.hourlyEvolution === 'string' ? t.hourlyEvolution :
       typeof t.hourlyForecast === 'string' ? t.hourlyForecast : 
       "EVOLUCIÓ 24H";
-  const highResLink = getTrans(lang).regionalHourly.link;
+  // «Hora a hora · AROME HD ›»: el mateix nom que el botó de la targeta d'Ara i que el títol del modal que obre. Abans
+  // deia «Alta resolució ›», que no s'entenia (03/12/2026).
+  const regionalHourly = getTrans(lang).regionalHourly;
+  const highResLink = highResModel ? regionalHourly.link.replace('{model}', highResModel) : regionalHourly.title;
 
   // RISC ZERO DEFINITIU: Si la matriu 'data' no existeix, està mal formada, o ve com a 'null'
   // des de l'API, tallem l'execució abans que un .map() ens pugui causar un crash a producció.
@@ -134,18 +137,20 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes }: HourlyWidget
 
       {/* El peu: a l'esquerra, la llegenda de les xifres de sota cada hora; a la dreta, el segon accés a la previsió hora
           a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara), com «Tot el detall ›» d'Extrems
-          del planeta. Abans la llegenda era a la capçalera, al costat del títol, i a 375 px tots dos feien dues línies. */}
+          del planeta. Abans la llegenda era a la capçalera, al costat del títol, i a 375 px tots dos feien dues línies.
+          La llegenda pot fer dues línies, però no s'estreny per sota de 6,5rem: amb un enllaç llarg («Heure par heure ·
+          GeoSphere AT ›» a 320 px) es quedava en 9 px, una lletra per línia; ara l'enllaç baixa a una fila seva, a la dreta. */}
       {hasValidData && (showLegend || onOpenHighRes) && (
-        <div className="relative z-10 flex items-center justify-between gap-3 min-h-[44px] border-t border-white/[0.06] px-5">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-3 min-h-[44px] border-t border-white/[0.06] px-5">
           {showLegend ? (
-            <span className="min-w-0 py-2 text-[10px] font-medium leading-snug text-slate-400 tracking-wide">{legend}</span>
+            <span className="flex-1 min-w-[6.5rem] py-2 text-[10px] font-medium leading-snug text-slate-400 tracking-wide">{legend}</span>
           ) : <span aria-hidden="true" />}
           {onOpenHighRes && (
           <button
             type="button"
             onClick={onOpenHighRes}
             aria-haspopup="dialog"
-            className="shrink-0 inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+            className="ml-auto shrink-0 inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
           >
             {highResLink}
             <ChevronRight aria-hidden="true" className="w-4 h-4" />
