@@ -1,8 +1,17 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.76.0...v3.77.0](https://github.com/tonitapias/meteoai/compare/v3.76.0...v3.77.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.77.0...v3.78.0](https://github.com/tonitapias/meteoai/compare/v3.77.0...v3.78.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🎛️ Novetats de la v3.78.0: la barra de pestanyes, a la vista
+
+- **Les pestanyes es veuen com a botons.** Ara, Previsió, Detall i Cel eren una icona i un nom en gris, sense vora ni fons, i passaven per etiquetes; la triada només canviava de color i duia una ratlla de 2 px. Ara les quatre van dins d'un mateix marc i la triada s'encén: vora i fons cian, una mica de llum i una ratlla lluminosa a dalt. Les altres tenen el nom més clar.
+- **El Radar, més gran i a part.** És el que més es consulta i pesava el mateix que una pestanya. Ara és del mateix tipus que els botons que obren un detall gran («Compara els models», «Hora a hora»): el to índigo i una miniatura d'un mapa amb pluja, núvols, un llamp i el lloc, perquè es vegi que a dins hi ha més que el radar. A l'ordinador hi diu «Pluja, llamps, satèl·lit i més capes»; al mòbil porta una insígnia amb la icona de capes, la mateixa del botó de capes del mapa, i el lector de pantalla en llegeix la línia.
+- **Un fons opac.** Amb el fons al 95 %, el text del tauler que passava per sota de la barra s'hi transparentava.
+- **«Prévisions» sencer a 320 px.** En francès, als mòbils més estrets, sortia «Prévisi…». Per sota de 360 px la barra estreny marges, el Radar fa 64 px i la lletra 11,5 px, i els quatre noms hi caben sencers en tots els idiomes.
+- Al mòbil la barra fa 75 px d'alt (abans, 57), i el tauler deixa més marge a sota perquè el peu no hi quedi tapat.
+- Als quatre idiomes.
 
 ## 🧭 Novetats de la v3.77.0: l'alta resolució, en quatre files
 
