@@ -99,7 +99,7 @@ describe('CurrentWeather Component', () => {
         isFavorite={false} 
         onToggleFavorite={() => {}} 
         onShowRadar={() => {}}
-        onShowRegionalModel={() => {}}
+       
         aqiData={null}
       />
     );
@@ -120,7 +120,7 @@ describe('CurrentWeather Component', () => {
     mockedUsePreferences.mockReturnValue(createMockPrefs('C', 'ca'));
     const props = {
       data: mockData, effectiveCode: 1, unit: 'C' as const, lang: 'ca' as const, isFavorite: false,
-      onToggleFavorite: () => {}, onShowRadar: () => {}, onShowRegionalModel: () => {}, aqiData: null
+      onToggleFavorite: () => {}, onShowRadar: () => {}, aqiData: null
     };
 
     const { rerender } = render(
@@ -134,7 +134,7 @@ describe('CurrentWeather Component', () => {
     expect(screen.queryByRole('link', { name: 'Obre a Google Maps' })).toBeNull();
   });
 
-  it('hauria de mostrar l\'etiqueta AROME HD si la font és AROME', () => {
+  it('amb AROME HD actiu, la targeta no en repeteix el nom (és al peu de l\'evolució horària)', () => {
     mockedUsePreferences.mockReturnValue(createMockPrefs('C', 'ca'));
 
     const aromeData: ExtendedWeatherData = {
@@ -151,15 +151,15 @@ describe('CurrentWeather Component', () => {
         isFavorite={false} 
         onToggleFavorite={() => {}} 
         onShowRadar={() => {}}
-        onShowRegionalModel={() => {}}
         aqiData={null}
         activeRegionalModel={AROME_MODEL}
       />
     );
 
-    // CORRECCIÓ 3: Gestionem múltiples elements (Badge a dalt + Botó a baix)
-    const aromeLabels = screen.getAllByText(/AROME HD/i);
-    expect(aromeLabels.length).toBeGreaterThan(0);
+    // Des del 04/12/2026 la targeta no porta el botó «Hora a hora · AROME HD · 1,5 km ›» (era repetit: el nom del model
+    // és al botó del peu de l'evolució horària) i la capçalera tampoc en posa el distintiu (B7).
+    expect(screen.queryByText(/AROME HD/i)).toBeNull();
+    expect(screen.queryByText('Model global')).toBeNull();
   });
 
   it('NO hauria de mostrar l\'etiqueta AROME si la font és global', () => {
@@ -179,7 +179,7 @@ describe('CurrentWeather Component', () => {
         isFavorite={false} 
         onToggleFavorite={() => {}} 
         onShowRadar={() => {}}
-        onShowRegionalModel={() => {}}
+       
         aqiData={null}
       />
     );
@@ -202,7 +202,7 @@ describe('CurrentWeather Component', () => {
       iconCodes.length = 0;
       return render(
         <CurrentWeather data={mockData} effectiveCode={1} radarCode={radarCode} unit="C" lang="ca" isFavorite={false}
-          onToggleFavorite={() => {}} onShowRadar={() => {}} onShowRegionalModel={() => {}} aqiData={null} />
+          onToggleFavorite={() => {}} onShowRadar={() => {}} aqiData={null} />
       );
     };
 
@@ -237,7 +237,7 @@ describe('CurrentWeather Component', () => {
           isFavorite={false}
           onToggleFavorite={() => {}}
           onShowRadar={() => {}}
-          onShowRegionalModel={() => {}}
+         
           aqiData={aqi as unknown as AirQualityData}
         />
       );

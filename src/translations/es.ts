@@ -537,8 +537,8 @@ export const es = {
   globalModelHint: "Aquí no llega ningún modelo de alta resolución: la previsión sale de los modelos globales.",
   regionalHourly: {
     title: "Hora a hora",
-    detail: "{model} · {km} km",
-    link: "Hora a hora · {model}"
+    link: "Hora a hora · {model}",
+    sub: "Cielo, temperatura, lluvia y viento de cada hora"
   },
   radarSourceMark: "radar",
   radarSourceHint: "Lo dice el radar: la previsión no pone precipitación aquí ahora.",

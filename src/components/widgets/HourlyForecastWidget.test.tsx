@@ -30,13 +30,14 @@ describe('HourlyForecastWidget — llegenda de la pluja', () => {
         expect(screen.getByText('Evolució Horària').className).toContain('whitespace-nowrap');
     });
 
-    // 03/12/2026: «Heure par heure · GeoSphere AT ›» a 320 px deixava la llegenda en 9 px, una lletra per línia.
-    it('amb un enllaç llarg, la llegenda no s\'estreny: l\'enllaç baixa a una fila seva, a la dreta', () => {
+    // 03/12/2026: «Heure par heure · GeoSphere AT ›» a 320 px deixava la llegenda en 9 px, una lletra per línia. Des del
+    // 04/12/2026 el botó va en una fila seva, sota la llegenda, i la llegenda té tota l'amplada.
+    it('amb un nom llarg, la llegenda no s\'estreny: el botó va a sota, en una fila seva', () => {
         render(<HourlyForecastWidget lang="fr" data={[hour('19H', '96 %')] as never} onOpenHighRes={() => {}} highResModel="GeoSphere AT" />);
         const legend = screen.getByText('% probabilité · mm quantité');
-        expect(legend.className).toContain('min-w-[6.5rem]');
-        expect(legend.parentElement?.className).toContain('flex-wrap');
-        expect(screen.getByRole('button', { name: 'Heure par heure · GeoSphere AT' }).className).toContain('ml-auto');
+        const button = screen.getByRole('button', { name: 'Heure par heure · GeoSphere AT' });
+        expect(legend.parentElement?.className).toContain('flex-col');
+        expect(legend.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('sense cap xifra de pluja, no hi ha llegenda', () => {
@@ -45,8 +46,8 @@ describe('HourlyForecastWidget — llegenda de la pluja', () => {
     });
 });
 
-// Segon accés a la previsió hora a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara). Abans
-// deia «Alta resolució ›», que no s'entenia (03/12/2026): ara diu què obre i amb quin model.
+// L'accés d'Ara a la previsió hora a hora del model d'alta resolució (des del 04/12/2026, l'únic: el botó de la targeta
+// era repetit). Abans deia «Alta resolució ›», que no s'entenia (03/12/2026): ara diu què obre i amb quin model.
 describe('HourlyForecastWidget — peu «Hora a hora · AROME HD ›»', () => {
     it('amb el model d\'alta resolució, el peu porta l\'enllaç, que obre un diàleg', () => {
         const open = vi.fn();
@@ -56,6 +57,16 @@ describe('HourlyForecastWidget — peu «Hora a hora · AROME HD ›»', () => {
         expect(link.querySelector('svg.lucide-chevron-right')).not.toBeNull();
         fireEvent.click(link);
         expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    // 04/12/2026: el mateix botó que «Compara els models» (Previsió) i «Tot el detall» (Cel), amb una línia que diu què
+    // hi ha a dins.
+    it('és el botó dels detalls grans, amb la línia de sota en l\'idioma de l\'app', () => {
+        render(<HourlyForecastWidget lang="es" data={[hour('19H', '')] as never} onOpenHighRes={() => {}} highResModel="AROME HD" />);
+        const button = screen.getByRole('button', { name: 'Hora a hora · AROME HD' });
+        expect(button.className).toContain('bg-indigo-500/[0.12]');
+        expect(button.className).toContain('min-h-[58px]');
+        expect(button).toHaveAccessibleDescription('Cielo, temperatura, lluvia y viento de cada hora');
     });
 
     it('en l\'idioma de l\'app', () => {

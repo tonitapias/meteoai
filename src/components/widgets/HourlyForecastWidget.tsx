@@ -1,4 +1,5 @@
-import { ChevronRight, Clock, CloudOff } from 'lucide-react';
+import { Clock, CloudOff } from 'lucide-react';
+import { DetailButton, HoursThumb } from '../DetailButton';
 import { HourlyWidgetProps } from './widgetTypes';
 import { getTrans } from './widgetHelpers';
 import { MATRIX_BG } from './widgetStyles';
@@ -27,10 +28,15 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes, highResModel }
       typeof t.hourlyEvolution === 'string' ? t.hourlyEvolution :
       typeof t.hourlyForecast === 'string' ? t.hourlyForecast : 
       "EVOLUCIÓ 24H";
-  // «Hora a hora · AROME HD ›»: el mateix nom que el botó de la targeta d'Ara i que el títol del modal que obre. Abans
-  // deia «Alta resolució ›», que no s'entenia (03/12/2026).
+  // «Hora a hora · AROME HD»: el mateix nom que el títol del modal que obre. Abans deia «Alta resolució ›», que no
+  // s'entenia (03/12/2026).
   const regionalHourly = getTrans(lang).regionalHourly;
   const highResLink = highResModel ? regionalHourly.link.replace('{model}', highResModel) : regionalHourly.title;
+  // El nom del model no es parteix: a 320 px en francès sortia «Heure par heure · AROME» i, a sota, «HD».
+  const [linkBefore, linkAfter = ''] = regionalHourly.link.split('{model}');
+  const highResTitle = highResModel
+    ? <>{linkBefore}<span className="whitespace-nowrap">{highResModel}</span>{linkAfter}</>
+    : regionalHourly.title;
 
   // RISC ZERO DEFINITIU: Si la matriu 'data' no existeix, està mal formada, o ve com a 'null'
   // des de l'API, tallem l'execució abans que un .map() ens pugui causar un crash a producció.
@@ -135,26 +141,18 @@ export const HourlyForecastWidget = ({ data, lang, onOpenHighRes, highResModel }
           </div>
       )}
 
-      {/* El peu: a l'esquerra, la llegenda de les xifres de sota cada hora; a la dreta, el segon accés a la previsió hora
-          a hora del model d'alta resolució (el primer és el botó de la targeta d'Ara), com «Tot el detall ›» d'Extrems
-          del planeta. Abans la llegenda era a la capçalera, al costat del títol, i a 375 px tots dos feien dues línies.
-          La llegenda pot fer dues línies, però no s'estreny per sota de 6,5rem: amb un enllaç llarg («Heure par heure ·
-          GeoSphere AT ›» a 320 px) es quedava en 9 px, una lletra per línia; ara l'enllaç baixa a una fila seva, a la dreta. */}
+      {/* El peu: la llegenda de les xifres de sota cada hora i, a sota, l'accés a la previsió hora a hora del model d'alta
+          resolució (l'únic d'Ara des que la targeta ja no té el seu botó, que era repetit), amb el botó dels detalls grans (DetailButton), com
+          «Compara els models» de Previsió i «Tot el detall» de Cel. Fins al 04/12/2026 era un enllaç de text cian a la dreta
+          de la llegenda; abans encara, la llegenda era a la capçalera i a 375 px tots dos feien dues línies. A PC, en una fila:
+          la llegenda a l'esquerra i el botó a la dreta, de 28rem (de tota l'amplada feia 1.190 px a 1440). */}
       {hasValidData && (showLegend || onOpenHighRes) && (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-3 min-h-[44px] border-t border-white/[0.06] px-5">
-          {showLegend ? (
-            <span className="flex-1 min-w-[6.5rem] py-2 text-[10px] font-medium leading-snug text-slate-400 tracking-wide">{legend}</span>
-          ) : <span aria-hidden="true" />}
+        <div className={`relative z-10 flex flex-col gap-2.5 border-t border-white/[0.06] px-4 sm:px-5 lg:flex-row lg:items-center lg:gap-6 lg:py-3.5 ${showLegend ? 'pt-2.5' : 'pt-3.5'} ${onOpenHighRes ? 'pb-4' : 'pb-2.5'}`}>
+          {showLegend && (
+            <span className="text-[10px] font-medium leading-snug text-slate-400 tracking-wide lg:flex-1">{legend}</span>
+          )}
           {onOpenHighRes && (
-          <button
-            type="button"
-            onClick={onOpenHighRes}
-            aria-haspopup="dialog"
-            className="ml-auto shrink-0 inline-flex items-center gap-1 min-h-[44px] px-1 rounded-lg text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 active:text-cyan-100 active:bg-white/[0.06] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
-          >
-            {highResLink}
-            <ChevronRight aria-hidden="true" className="w-4 h-4" />
-          </button>
+            <DetailButton className="lg:ml-auto lg:w-[28rem] lg:shrink-0" title={highResLink} titleNode={highResTitle} sub={regionalHourly.sub} thumb={<HoursThumb />} onClick={onOpenHighRes} />
           )}
         </div>
       )}

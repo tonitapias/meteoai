@@ -538,8 +538,8 @@ export const en = {
   globalModelHint: "No high-resolution model covers this place: the forecast comes from the global models.",
   regionalHourly: {
     title: "Hour by hour",
-    detail: "{model} · {km} km",
-    link: "Hour by hour · {model}"
+    link: "Hour by hour · {model}",
+    sub: "Sky, temperature, rain and wind for every hour"
   },
   radarSourceMark: "radar",
   radarSourceHint: "From the radar: the forecast has no precipitation here right now.",

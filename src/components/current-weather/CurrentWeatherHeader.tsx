@@ -32,7 +32,8 @@ interface CurrentWeatherHeaderProps {
   /** Distintiu i explicació del model global (sense model regional). Abans només posava "MODEL GLOBAL", sense dir per què. */
   globalModelLabel?: string;
   globalModelHint?: string;
-  /** La targeta ja té el botó del model regional (que n'obre el detall): aquí no es repeteix el distintiu (B7). */
+  /** El nom del model regional ja surt a la pàgina (botó «Hora a hora · AROME HD» del peu de l'evolució horària): aquí
+   *  no es repeteix el distintiu (B7). */
   regionalBadgeElsewhere?: boolean;
 }
 

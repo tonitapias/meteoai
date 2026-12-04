@@ -1,7 +1,7 @@
 // src/components/CurrentWeather.tsx
 import { getWeatherIcon } from './WeatherIcons';
 import { ExtendedWeatherData } from '../types/weatherLogicTypes';
-import { WeatherUnit, formatDecimal } from '../utils/formatters';
+import { WeatherUnit } from '../utils/formatters';
 import { Haze } from 'lucide-react';
 import { Language, TRANSLATIONS } from '../translations';
 import type { TranslationMap } from '../types/weatherLogicTypes';
@@ -41,11 +41,11 @@ interface CurrentWeatherProps {
   /** El lloc a pantalla amb l'origen (vegeu placeForLink): una posició rebuda es mostra com a tal a la capçalera. */
   sharedPlace?: SharedPlace | null;
   onShowRadar: () => void;
-  onShowRegionalModel: () => void;
   aqiData: AirQualityData | null;
   /**
-   * El model d'alta resolució que fa servir la previsió (vegeu utils/regionalModelInUse.ts): amb ell hi ha el botó de la
-   * previsió hora a hora, que en diu el nom i la resolució. Sense, no hi ha botó i la capçalera diu "Model global".
+   * El model d'alta resolució que fa servir la previsió (vegeu utils/regionalModelInUse.ts). Amb ell, la capçalera no en
+   * posa el distintiu: el nom ja surt al botó «Hora a hora · AROME HD» del peu de l'evolució horària, l'única porta d'Ara
+   * a la previsió hora a hora des del 04/12/2026. Sense, la capçalera diu "Model global" i per què.
    */
   activeRegionalModel?: RegionalModel | null;
   shiftedNow?: Date;
@@ -135,15 +135,10 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
     openLabel: uiText.share.openInMaps,
     directionsLabel: uiText.share.directions
   } : null;
-  // El botó de la previsió hora a hora diu el model i la resolució de debò ("AROME HD · 1,5 km"): amb ell, la capçalera
-  // no repeteix el distintiu del model (auditoria d'UX del 16/11/2026, B7).
-  const regionalModel = props.activeRegionalModel ?? null;
-  const regionalAccess = regionalModel ? {
-    title: uiText.regionalHourly.title,
-    detail: uiText.regionalHourly.detail
-      .replace('{model}', regionalModel.label)
-      .replace('{km}', formatDecimal(regionalModel.resolutionKm, props.lang, 1, true)),
-  } : null;
+  // Fins al 04/12/2026 la targeta tenia un botó «Hora a hora · AROME HD · 1,5 km ›», que obria el mateix que el botó del
+  // peu de l'evolució horària: era repetit i, des que aquell és el botó dels detalls grans (DetailButton), també es veia
+  // diferent. El nom del model és a aquell botó: la capçalera no en repeteix el distintiu (auditoria d'UX del 16/11, B7).
+  const regionalModelElsewhere = Boolean(props.activeRegionalModel);
   const dustAdvisory = resolveDustAdvisory(props.aqiData?.current, parseMetric(weather.stats.humidity), currentPrecip);
   const advisoryText = dustAdvisory.kind === 'dust' ? tr.alertDust : dustAdvisory.kind === 'particles' ? tr.alertParticles : undefined;
   const advisoryLabel = dustAdvisory.kind === 'dust' ? tr.dustLabel : dustAdvisory.kind === 'particles' ? tr.particlesLabel : null;
@@ -229,7 +224,7 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
             reserveActionsSpace
             globalModelLabel={uiText.globalModelBadge}
             globalModelHint={uiText.globalModelHint}
-            regionalBadgeElsewhere={Boolean(regionalAccess)}
+            regionalBadgeElsewhere={regionalModelElsewhere}
           />
 
           <div className="mt-4 md:mt-0">
@@ -272,15 +267,10 @@ export default function CurrentWeather(props: CurrentWeatherProps) {
             compact={iconBesideTemp}
           />
 
-          {/* Radar (sense pestanyes) i «Hora a hora». L'estrella ja no hi és: va amb Compartir, a dalt (PlaceActions). */}
-          {(!props.hideRadarButton || regionalAccess) && (
+          {/* Radar, només sense pestanyes (amb pestanyes és a la barra). L'estrella va amb Compartir, a dalt (PlaceActions). */}
+          {!props.hideRadarButton && (
             <div className="mt-2 md:mt-0">
-              <WeatherActionButtons
-                onShowRadar={props.onShowRadar}
-                onShowRegionalModel={props.onShowRegionalModel}
-                regionalAccess={regionalAccess}
-                showRadar={!props.hideRadarButton}
-              />
+              <WeatherActionButtons onShowRadar={props.onShowRadar} />
             </div>
           )}
         </div>

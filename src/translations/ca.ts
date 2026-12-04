@@ -548,8 +548,8 @@ export const ca = {
   // Abans l'enllaç deia «Alta resolució», que no s'entenia (03/12/2026); el modal també es diu «Hora a hora».
   regionalHourly: {
     title: "Hora a hora",
-    detail: "{model} · {km} km",
-    link: "Hora a hora · {model}"
+    link: "Hora a hora · {model}",
+    sub: "Cel, temperatura, pluja i vent de cada hora"
   },
   // La marca de l'etiqueta de la targeta quan el tipus de temps el diu el radar (la previsió no hi porta precipitació ara).
   radarSourceMark: "radar",
