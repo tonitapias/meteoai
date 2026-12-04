@@ -244,6 +244,7 @@ export const en = {
     sky: "Sky",
     radar: "Radar",
     radarAria: "Open the radar",
+    radarSub: "Rain, lightning, satellite and more layers",
     highlights: "Highlights",
     teaserPressure: "Pressure {v} hPa",
     teaserAir: "Air quality: {v}",

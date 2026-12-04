@@ -23,7 +23,7 @@ interface DashboardLayoutProps {
 //   barra de pestanyes de dalt (escriptori) no s'enganxaria. Els navegadors sense `clip` es queden amb `hidden` (la barra
 //   hi és igual, però no s'enganxa).
 // - Contenidor de 1280 px: a escriptori, 2-3 columnes.
-// - Marge inferior per a la barra fixa de baix (fins a 1024 px): la seva alçada (56 px + vores) i la zona segura de
+// - Marge inferior per a la barra fixa de baix (fins a 1024 px): la seva alçada (75 px amb les vores) i la zona segura de
 //   l'iPhone. A escriptori la barra va a dalt i el marge torna a ser el de sempre.
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   header,
@@ -59,7 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       {toast}
 
       {/* 6. Grid Principal (Contingut) */}
-      <div className="w-full max-w-7xl mx-auto px-4 py-4 md:px-6 md:py-8 flex-1 flex flex-col relative z-10 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">
+      <div className="w-full max-w-7xl mx-auto px-4 py-4 md:px-6 md:py-8 flex-1 flex flex-col relative z-10 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-[calc(7.25rem+env(safe-area-inset-bottom))] lg:pb-8">
         
         {/* Slot: Capçalera */}
         {header}

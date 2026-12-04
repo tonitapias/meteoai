@@ -243,6 +243,7 @@ export const es = {
     sky: "Cielo",
     radar: "Radar",
     radarAria: "Abre el radar",
+    radarSub: "Lluvia, rayos, satélite y más capas",
     highlights: "Destacados",
     teaserPressure: "Presión {v} hPa",
     teaserAir: "Calidad del aire {v}",

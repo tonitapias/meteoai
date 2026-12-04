@@ -65,6 +65,24 @@ describe('TabBar → patró de pestanyes d\'ARIA', () => {
         expect(onSelect).not.toHaveBeenCalled();
     });
 
+    it('el Radar diu què hi ha a dins: a dalt es veu sota el nom; a baix només el llegeix el lector de pantalla', () => {
+        const props = { active: 'now' as const, mounted: new Set<DashboardTab>(['now']), onSelect: () => {}, onRadar: () => {}, strings: TRANSLATIONS.ca.tabs };
+        const description = () => {
+            const radar = screen.getByRole('button', { name: 'Obre el radar' });
+            return document.getElementById(radar.getAttribute('aria-describedby') ?? '');
+        };
+
+        const bottom = render(<TabBar {...props} />);
+        expect(description()?.textContent).toBe('Pluja, llamps, satèl·lit i més capes');
+        expect(description()?.className).toContain('sr-only');
+        bottom.unmount();
+
+        render(<TabBar {...props} placement="top" />);
+        expect(description()?.textContent).toBe('Pluja, llamps, satèl·lit i més capes');
+        expect(description()?.className).not.toContain('sr-only');
+        for (const lang of ['es', 'en', 'fr'] as const) expect(TRANSLATIONS[lang].tabs.radarSub).not.toBe(TRANSLATIONS.ca.tabs.radarSub);
+    });
+
     it('a baix (mòbil) va a <body>, fixa; a dalt (escriptori) es queda al seu lloc, enganxada', () => {
         const props = { active: 'now' as const, mounted: new Set<DashboardTab>(['now']), onSelect: () => {}, onRadar: () => {}, strings: TRANSLATIONS.ca.tabs };
         const bottom = render(<div data-testid="host-bottom"><TabBar {...props} /></div>);
