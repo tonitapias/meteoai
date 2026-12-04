@@ -72,8 +72,10 @@ describe('La targeta', () => {
         // Un sol cicló: el xip n'obre la fitxa.
         fireEvent.click(screen.getByRole('button', { name: 'Tifó In-fa · cat. 2' }));
         expect(onOpen).toHaveBeenLastCalledWith({ kind: 'cyclone', id: 'E1' });
-        expect(screen.getByText('mesures de fa 7 a 54 min')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: /Tot el detall/ }));
+        // «Tot el detall» és el botó dels detalls grans (04/12/2026): les estacions i l'edat de les mesures, a la línia de sota.
+        const detail = screen.getByRole('button', { name: 'Tot el detall' });
+        expect(detail).toHaveAccessibleDescription(/estacions · mesures de fa 7 a 54 min$/);
+        fireEvent.click(detail);
         expect(onOpen).toHaveBeenLastCalledWith({ kind: 'list', tab: 'records' });
     });
 

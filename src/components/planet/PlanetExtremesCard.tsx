@@ -20,6 +20,7 @@ import { CycloneIcon, WetBulbBar } from './PlanetBits';
 import { tempText, kmhText, hpaText, alertTitle, shortDate } from './planetFormat';
 import { TONES, cycloneTone, type Tone } from './planetTones';
 import { cycloneLabel } from './orbitalMarkers';
+import { DetailButton, PlanetThumb } from '../DetailButton';
 
 interface PlanetExtremesCardProps {
     lang: Language;
@@ -192,20 +193,20 @@ export default function PlanetExtremesCard({ lang, unit, nowMs, onOpen }: Planet
                     </div>
                 )}
 
+                {/* «Tot el detall»: el botó dels detalls grans, com «Compara els models» (Previsió) i «Hora a hora» (Ara).
+                    Les estacions i l'edat de les mesures, que eren a l'esquerra d'un enllaç de text, fan de línia de sota; cap
+                    de les dues es parteix («mesures de fa 39 a / 76 min» a 375 px). A PC, de 28rem a la dreta, on era l'enllaç. */}
                 {metar && (
-                    <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-1">
-                        <span className="flex flex-col font-mono text-[11px] leading-relaxed tracking-[0.04em] text-slate-400">
-                            <span>{fill(s.stations, { n: formatInteger(metar.stations, lang) })}</span>
-                            {ageText && <span>{ageText}</span>}
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => onOpen({ kind: 'list', tab: 'records' })}
-                            className="inline-flex shrink-0 items-center gap-1 min-h-[44px] text-[13.5px] font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg px-1"
-                        >
-                            {s.allDetail}<ChevronRight aria-hidden="true" className="w-4 h-4" />
-                        </button>
-                    </div>
+                    <DetailButton
+                        className="mt-0.5 lg:ml-auto lg:w-[28rem]"
+                        title={s.allDetail}
+                        sub={<>
+                            <span className="whitespace-nowrap">{fill(s.stations, { n: formatInteger(metar.stations, lang) })}</span>
+                            {ageText && <> · <span className="whitespace-nowrap">{ageText}</span></>}
+                        </>}
+                        thumb={<PlanetThumb />}
+                        onClick={() => onOpen({ kind: 'list', tab: 'records' })}
+                    />
                 )}
             </div>
         </section>

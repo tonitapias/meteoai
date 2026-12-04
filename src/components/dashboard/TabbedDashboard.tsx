@@ -147,7 +147,6 @@ const NowPanel = memo(function NowPanel({ onGoTo }: { onGoTo: (tab: DashboardTab
                         onShare={actions.handleSharePlace}
                         sharedPlace={state.sharedPlace}
                         onShowRadar={() => actions.setShowRadar(true)}
-                        onShowRegionalModel={() => actions.setShowRegionalModel(true)}
                         aqiData={state.aqiData}
                         activeRegionalModel={hdModel}
                         compact

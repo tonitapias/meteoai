@@ -19,7 +19,7 @@ const translations = {
     title: "Què hi veu l'alta resolució",
     badge: { 'no-coverage': 'Cobertura Global', unavailable: 'Comparació No Disponible' },
     description: {
-      'no-coverage': "Aquí no arriba cap model d'alta resolució: la previsió ja surt dels models globals i no hi ha cap model regional per comparar-hi. L'acord entre els globals és als gràfics de dalt.",
+      'no-coverage': "Aquí no arriba cap model d'alta resolució: la previsió ja surt dels models globals i no hi ha cap model regional per comparar-hi. L'acord entre els models globals és als gràfics de dalt.",
       unavailable: "Ara mateix la previsió no porta les dades del model d'alta resolució o dels models globals, i no hi ha res a comparar. Quan s'actualitzi la previsió, tornarà a sortir."
     },
     action: { 'no-coverage': 'Mode global en ús', unavailable: 'Sense comparació' }
@@ -28,7 +28,7 @@ const translations = {
     title: 'Qué ve la alta resolución',
     badge: { 'no-coverage': 'Cobertura Global', unavailable: 'Comparación No Disponible' },
     description: {
-      'no-coverage': "Aquí no llega ningún modelo de alta resolución: la previsión ya sale de los modelos globales y no hay ningún modelo regional con el que compararla. El acuerdo entre los globales está en los gráficos de arriba.",
+      'no-coverage': "Aquí no llega ningún modelo de alta resolución: la previsión ya sale de los modelos globales y no hay ningún modelo regional con el que compararla. El acuerdo entre los modelos globales está en los gráficos de arriba.",
       unavailable: "Ahora mismo la previsión no trae los datos del modelo de alta resolución o de los modelos globales, y no hay nada que comparar. Cuando se actualice la previsión, volverá a salir."
     },
     action: { 'no-coverage': 'Modo global en uso', unavailable: 'Sin comparación' }

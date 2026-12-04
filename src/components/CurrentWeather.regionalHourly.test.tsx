@@ -1,8 +1,8 @@
-// El botó de la previsió hora a hora del model d'alta resolució (targeta d'Ara). Abans era una càpsula verda que només
-// deia "AROME HD", igual que les etiquetes d'estat, i no semblava un botó: ara diu què obre, amb el model i la resolució
-// que es fan servir de debò a sota, en l'idioma de l'app.
+// La targeta d'Ara amb el model d'alta resolució. Fins al 04/12/2026 hi havia el botó «Hora a hora · AROME HD · 1,5 km ›»,
+// que obria el mateix que el botó del peu de l'evolució horària (HourlyForecastWidget): era repetit i es treu. La previsió
+// hora a hora s'obre des d'aquell botó, que ja porta el nom del model; la capçalera no el repeteix.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import CurrentWeather from './CurrentWeather';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
 import { REGIONAL_MODELS, type RegionalModel } from '../constants/regionalModels';
@@ -25,73 +25,41 @@ const data = {
 
 const model = (id: RegionalModel['id']) => REGIONAL_MODELS.find(m => m.id === id)!;
 
-const renderCard = (lang: Language, activeRegionalModel: RegionalModel | null, onShowRegionalModel = () => {}, weatherData = data) => render(
+const renderCard = (lang: Language, activeRegionalModel: RegionalModel | null, weatherData = data) => render(
     <CurrentWeather
         data={weatherData} effectiveCode={0} unit="C" lang={lang} isFavorite={false} onToggleFavorite={() => {}}
-        onShowRadar={() => {}} onShowRegionalModel={onShowRegionalModel} aqiData={null}
+        onShowRadar={() => {}} aqiData={null}
         activeRegionalModel={activeRegionalModel} compact hideRadarButton
     />
 );
 
-describe('CurrentWeather → botó de la previsió hora a hora (model d\'alta resolució)', () => {
-    it('diu què obre i, a sota, el model i la resolució; obre un diàleg', () => {
-        const open = vi.fn();
-        renderCard('ca', model('AROME_HD'), open);
-        const button = screen.getByRole('button', { name: 'Hora a hora AROME HD · 1,5 km' });
-        expect(button.getAttribute('aria-haspopup')).toBe('dialog');
-        expect(button.getAttribute('type')).toBe('button');
-        fireEvent.click(button);
-        expect(open).toHaveBeenCalledTimes(1);
-    });
-
-    it('en els quatre idiomes, amb la xifra de la resolució a la manera de cada idioma', () => {
-        const cases: Array<[Language, string]> = [
-            ['ca', 'Hora a hora AROME HD · 1,5 km'],
-            ['es', 'Hora a hora AROME HD · 1,5 km'],
-            ['en', 'Hour by hour AROME HD · 1.5 km'],
-            ['fr', 'Heure par heure AROME HD · 1,5 km'],
-        ];
-        for (const [lang, name] of cases) {
+describe('CurrentWeather → amb el model d\'alta resolució', () => {
+    it('la targeta ja no porta el botó «Hora a hora» (és al peu de l\'evolució horària)', () => {
+        for (const lang of ['ca', 'es', 'en', 'fr'] as Language[]) {
             const { unmount } = renderCard(lang, model('AROME_HD'));
-            expect(screen.getByRole('button', { name })).toBeTruthy();
+            expect(screen.queryByRole('button', { name: /Hora a hora|Hour by hour|Heure par heure/ })).toBeNull();
+            expect(screen.queryByText(/1[,.]5 km/)).toBeNull();
             unmount();
         }
     });
 
-    it('el model i la resolució són els del model actiu, no fixos (HRRR, 3 km, sense ",0")', () => {
-        renderCard('ca', model('HRRR'));
-        expect(screen.getByRole('button', { name: 'Hora a hora HRRR · 3 km' })).toBeTruthy();
-    });
-
-    it('no fa servir el verd ni les majúscules de les etiquetes d\'estat, i porta la fletxa', () => {
+    it('la capçalera no hi posa el distintiu del model: el nom és al botó del peu de l\'evolució horària', () => {
         renderCard('ca', model('AROME_HD'));
-        const button = screen.getByRole('button', { name: /Hora a hora/ });
-        expect(button.className).not.toMatch(/emerald|uppercase|tracking-widest/);
-        expect(button.className).toContain('min-h-[48px]');
-        expect(button.className).toContain('focus-visible:ring-2');
-        expect(button.querySelector('svg.lucide-chevron-right')).not.toBeNull();
+        expect(screen.queryByText('AROME HD')).toBeNull();
+        expect(screen.queryByText('Model global')).toBeNull();
     });
 
-    it('l\'estrella també fa com a mínim 44 px i té el focus visible', () => {
+    it('l\'estrella fa com a mínim 44 px, té el focus visible i és al grup del lloc, a dalt de la targeta', () => {
         renderCard('ca', model('AROME_HD'));
         const star = screen.getByRole('button', { name: 'Afegir als favorits' });
         expect(star.className).toContain('h-11');
         expect(star.className).toContain('focus-visible:ring-2');
-    });
-
-    // Auditoria d'Ara del 03/12/2026: l'estrella al costat de «Hora a hora» semblava que marqués el model.
-    it("l'estrella no fa parella amb el botó del model: és al grup del lloc, a dalt de la targeta", () => {
-        renderCard('ca', model('AROME_HD'));
-        const star = screen.getByRole('button', { name: 'Afegir als favorits' });
-        const hd = screen.getByRole('button', { name: /Hora a hora/ });
-        expect(hd.parentElement).not.toContainElement(star);
         expect(screen.getByRole('group', { name: 'Aquest lloc' })).toContainElement(star);
     });
 
-    it('sense model actiu (la previsió surt dels globals), no hi ha botó i la capçalera diu "Model global"', () => {
+    it('sense model actiu (la previsió surt dels globals), la capçalera diu "Model global"', () => {
         const globalData = { ...data, current: { ...data.current, source: 'ECMWF' } } as ExtendedWeatherData;
-        renderCard('ca', null, () => {}, globalData);
-        expect(screen.queryByRole('button', { name: /Hora a hora/ })).toBeNull();
+        renderCard('ca', null, globalData);
         expect(screen.getByText('Model global')).toBeTruthy();
     });
 });

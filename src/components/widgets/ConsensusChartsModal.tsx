@@ -1,8 +1,9 @@
 // src/components/widgets/ConsensusChartsModal.tsx
-// «Compara els models» de «Què hi veu l'HD»: un gràfic per magnitud (temperatura, ratxa, pluja) de la mateixa finestra
-// que el carril de la targeta, amb el llenguatge dels gràfics de Previsió: el model regional en color, els globals en gris
-// fi (cadascun amb el seu traç), la franja del seu marge i, en punts de color, les hores en què l'HD en surt. Tocar o
-// passar per sobre d'un gràfic tria l'hora als tres alhora; en repòs, l'hora d'ara.
+// «Compara els models» de «Què hi veu l'HD»: un gràfic per magnitud (temperatura, vent, ratxes, pluja) de la mateixa
+// finestra que les franges de la targeta, amb el llenguatge dels gràfics de Previsió: el model regional en color, els
+// globals en gris fi (cadascun amb el seu traç), la franja del seu marge i, en punts de color, les hores en què l'HD en
+// surt. Tocar o passar per sobre d'un gràfic tria l'hora als quatre alhora; en repòs, l'hora d'ara. Al mòbil, un sota
+// l'altre; a l'ordinador, en una graella de 2×2.
 //
 // Fins al 03/12/2026 eren quatre gràfics de 1000 px d'amplada fixa (desplaçament lateral al mòbil) de les 24 h següents,
 // amb la sèrie GLOBAL (best_match) que la majoria de vegades era un dels altres models repetit.
@@ -14,14 +15,14 @@ import { formatDecimal, type WeatherUnit } from '../../utils/formatters';
 import { SNOW_CM_PER_MM, snowCmFromWater } from '../../utils/precipKind';
 import { toUserTemp } from '../../utils/temperatureDetail';
 import {
-  CHART_BAND_FILL, CHART_COLORS, CHART_MODEL_DOT, CHART_MODEL_LINE, CHART_MODEL_STYLE
+  CHART_BAND_FILL, CHART_MODEL_DOT, CHART_MODEL_LINE, CHART_MODEL_STYLE
 } from '../../constants/chartColors';
 import { dayChangeIndices, nightRuns } from '../../utils/chartTimeMarks';
-import { HD_LANES, hdLaneValue, type HdDivergence, type HdLane } from '../../utils/hdDivergence';
-import { CHART_MODEL_KEYS, type ChartModelKey, type HourlyChartSeries } from '../../utils/hourlyChartSeries';
+import { globalsWithData, HD_LANES, hdLaneValue, type HdDivergence, type HdLane } from '../../utils/hdDivergence';
+import type { ChartModelKey, HourlyChartSeries } from '../../utils/hourlyChartSeries';
 import { DashSample } from '../SmartChartLegend';
 import {
-  cellKind, fill, formatLaneValue, hdStrings, hourLabel, isSnowLane, kindColor, laneDomain, laneNames, laneNumber,
+  cellKind, fill, formatLaneValue, HD_LANE_COLOR, hdStrings, hourLabel, isSnowLane, kindColor, laneDomain, laneNames, laneNumber,
   precipUnit, weekdayShort
 } from './hdDivergenceText';
 
@@ -35,16 +36,9 @@ interface ConsensusChartsModalProps {
   onClose: () => void;
 }
 
-// El vent mitjà, amb el turquesa del vent dels gràfics de Previsió; la ratxa, ambre (el color de «més ratxa» al carril).
-const LANE_COLOR: Record<HdLane, string> = {
-  temp: CHART_COLORS.temp.color,
-  wind: CHART_COLORS.wind.color,
-  gust: '#fbbf24',
-  precip: CHART_COLORS.precip.color,
-};
+const LANE_COLOR = HD_LANE_COLOR;
 
 const SURFACE = '#0c0d14';
-const HEIGHT = 136;
 const PAD_LEFT = 4;
 const PAD_RIGHT = 34;
 const PAD_TOP = 8;
@@ -68,6 +62,31 @@ const useWidth = (ref: React.RefObject<HTMLElement | null>): number => {
   return width;
 };
 
+/**
+ * Al mòbil, 136 px d'alçada; on hi ha lloc (la graella de 2×2 de l'ordinador o una tauleta), proporcionals a l'amplada,
+ * de 150 a 210 px. Fins al 04/12/2026 feien 136 px a tot arreu, en una sola columna de 768 px: a l'ordinador el modal
+ * quedava estret al mig de la pantalla i el quart gràfic, tallat a sota.
+ */
+const chartHeight = (width: number): number =>
+  width < 440 ? 136 : Math.round(Math.min(210, Math.max(150, width * 0.36)));
+
+/** Amplada de la graella de 2×2 (el `lg` de Tailwind). */
+const GRID_MIN_WIDTH = 1024;
+/** Tot el que no és gràfic dins del modal de 2×2 (capçalera, llegenda, hora triada, títols i marges), en px. */
+const GRID_CHROME = 310;
+
+/** La mida de la finestra: a l'ordinador, les dues files de gràfics hi han de cabre senceres (un portàtil de 650 px). */
+const readViewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+const useViewport = (): { width: number; height: number } => {
+  const [size, setSize] = useState(readViewport);
+  useEffect(() => {
+    const onResize = () => setSize(readViewport());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+};
+
 interface LaneChartProps {
   lane: HdLane;
   d: HdDivergence;
@@ -79,11 +98,14 @@ interface LaneChartProps {
   unit: WeatherUnit;
   model: string;
   title: string;
+  /** El màxim d'alçada perquè la graella hi càpiga sencera (sense límit fora de la graella). */
+  maxHeight: number;
 }
 
-const LaneChart: React.FC<LaneChartProps> = ({ lane, d, series, models, selected, onSelect, lang, unit, model, title }) => {
+const LaneChart: React.FC<LaneChartProps> = ({ lane, d, series, models, selected, onSelect, lang, unit, model, title, maxHeight }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = Math.max(useWidth(wrapRef), 240);
+  const height = Math.min(chartHeight(width), maxHeight);
   const n = d.hours.length;
   const snow = lane === 'precip' && isSnowLane(d);
   const format = { lang, unit };
@@ -101,7 +123,7 @@ const LaneChart: React.FC<LaneChartProps> = ({ lane, d, series, models, selected
   );
 
   const plotW = width - PAD_LEFT - PAD_RIGHT;
-  const plotH = HEIGHT - PAD_TOP - PAD_BOTTOM;
+  const plotH = height - PAD_TOP - PAD_BOTTOM;
   const x = (i: number) => PAD_LEFT + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
   const y = (v: number) => PAD_TOP + (1 - (v - domain.min) / (domain.max - domain.min)) * plotH;
   const step = n > 1 ? plotW / (n - 1) : plotW;
@@ -193,8 +215,8 @@ const LaneChart: React.FC<LaneChartProps> = ({ lane, d, series, models, selected
       <div ref={wrapRef} className="w-full">
         <svg
           width={width}
-          height={HEIGHT}
-          viewBox={`0 0 ${width} ${HEIGHT}`}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
           role="img"
           tabIndex={0}
           aria-label={`${title} · ${model}, ${models.map(k => CHART_MODEL_STYLE[k].label).join(', ')}`}
@@ -222,10 +244,10 @@ const LaneChart: React.FC<LaneChartProps> = ({ lane, d, series, models, selected
           {dayChangeIndices(d.hours).map(i => (
             <g key={`d${i}`}>
               <line x1={x(i)} x2={x(i)} y1={PAD_TOP} y2={PAD_TOP + plotH} stroke="#ffffff" strokeOpacity="0.1" />
-              <text x={x(i) + 3} y={HEIGHT - 5} fontSize="10" fontFamily="ui-monospace, monospace" fill="#cbd5e1">{weekdayShort(d.hours[i].time, lang)}</text>
+              <text x={x(i) + 3} y={height - 5} fontSize="10" fontFamily="ui-monospace, monospace" fill="#cbd5e1">{weekdayShort(d.hours[i].time, lang)}</text>
             </g>
           ))}
-          <text x={PAD_LEFT} y={HEIGHT - 5} fontSize="10" fontFamily="ui-monospace, monospace" fill="#67e8f9">{hdStrings(lang).nowShort}</text>
+          <text x={PAD_LEFT} y={height - 5} fontSize="10" fontFamily="ui-monospace, monospace" fill="#67e8f9">{hdStrings(lang).nowShort}</text>
 
           {bandPath && <path d={bandPath} fill={CHART_BAND_FILL} stroke="none" />}
           {modelValues.map(m => (
@@ -268,13 +290,11 @@ export const ConsensusChartsModal: React.FC<ConsensusChartsModalProps> = ({ dive
   const t = hdStrings(lang);
   const names = useMemo(() => laneNames(d, lang), [d, lang]);
   // Els globals que han arribat (un model sense cap dada no surt ni a la llegenda ni als gràfics).
-  const models = useMemo(
-    () => CHART_MODEL_KEYS.filter(k => d.hours.some((_, i) => {
-      const p = series.comparison?.[k]?.[i];
-      return !!p && hdLaneValue(p, 'temp') !== null;
-    })),
-    [d.hours, series.comparison]
-  );
+  const models = useMemo(() => globalsWithData(d, series), [d, series]);
+  const viewport = useViewport();
+  const maxHeight = viewport.width >= GRID_MIN_WIDTH
+    ? Math.max(136, Math.floor((viewport.height - GRID_CHROME) / 2))
+    : Number.POSITIVE_INFINITY;
   const last = d.hours[d.hours.length - 1].time;
   const when = selected === 0
     ? `${t.nowShort} · ${hourLabel(d.hours[0].time, lang)}`
@@ -290,7 +310,7 @@ export const ConsensusChartsModal: React.FC<ConsensusChartsModalProps> = ({ dive
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex max-h-[92%] min-h-0 w-full max-w-3xl flex-col rounded-t-3xl border-t border-slate-200/15 bg-[#0c0d14] shadow-[0_24px_64px_-24px_rgba(0,0,0,0.9)] outline-none sm:max-h-full sm:rounded-3xl sm:border"
+        className="flex max-h-[92%] min-h-0 w-full max-w-3xl flex-col rounded-t-3xl lg:max-w-6xl border-t border-slate-200/15 bg-[#0c0d14] shadow-[0_24px_64px_-24px_rgba(0,0,0,0.9)] outline-none sm:max-h-full sm:rounded-3xl sm:border"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
           <div className="min-w-0">
@@ -315,11 +335,14 @@ export const ConsensusChartsModal: React.FC<ConsensusChartsModalProps> = ({ dive
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-7">
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-slate-400 tabular-nums" aria-live="polite">
-            <span className={selected === 0 ? 'text-cyan-300' : 'text-slate-200'}>{when}</span>
-          </p>
-          <p className="mt-1 text-xs text-slate-500">{t.charts.hint}</p>
-          <div className="mt-4 flex flex-col gap-6 pb-2">
+          <div className="flex flex-col gap-1 lg:flex-row lg:items-baseline lg:gap-4">
+            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-slate-400 tabular-nums" aria-live="polite">
+              <span className={selected === 0 ? 'text-cyan-300' : 'text-slate-200'}>{when}</span>
+            </p>
+            <p className="text-xs text-slate-500">{t.charts.hint}</p>
+          </div>
+          {/* Al mòbil, un gràfic sota l'altre; a l'ordinador, una graella de 2×2 que hi cap sencera. */}
+          <div className="mt-4 flex flex-col gap-6 pb-2 lg:grid lg:grid-cols-2 lg:gap-x-10 lg:gap-y-7">
             {HD_LANES.map(lane => (
               <LaneChart
                 key={lane}
@@ -333,6 +356,7 @@ export const ConsensusChartsModal: React.FC<ConsensusChartsModalProps> = ({ dive
                 unit={unit}
                 model={model}
                 title={names[lane]}
+                maxHeight={maxHeight}
               />
             ))}
           </div>

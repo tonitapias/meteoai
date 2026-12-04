@@ -23,7 +23,7 @@ const data = {
 const renderCard = (compact?: boolean) => render(
     <CurrentWeather
         data={data} effectiveCode={1} unit="C" lang="ca" isFavorite={false} onToggleFavorite={() => {}}
-        onShowRadar={() => {}} onShowRegionalModel={() => {}} aqiData={null} compact={compact}
+        onShowRadar={() => {}} aqiData={null} compact={compact}
     />
 );
 
@@ -59,17 +59,18 @@ describe('CurrentWeather → targeta compacta', () => {
         expect(screen.getByRole('button', { name: /radar/i })).toBeTruthy();
     });
 
-    it('amb `hideRadarButton` (el Radar és a la barra de pestanyes), sense RADAR; el model HD i l\'estrella hi són', () => {
+    // 04/12/2026: el botó «Hora a hora · AROME HD» de la targeta era repetit (és al peu de l'evolució horària) i es treu.
+    it('amb `hideRadarButton` (el Radar és a la barra de pestanyes), sense RADAR ni «Hora a hora»; l\'estrella hi és', () => {
         const props = {
             data, effectiveCode: 1, unit: 'C' as const, lang: 'ca' as const, isFavorite: false, onToggleFavorite: () => {},
-            onShowRadar: () => {}, onShowRegionalModel: () => {}, aqiData: null,
+            onShowRadar: () => {}, aqiData: null,
             activeRegionalModel: REGIONAL_MODELS.find(m => m.id === 'AROME_HD')!,
         };
         const { rerender } = render(<CurrentWeather {...props} />);
         expect(screen.getByRole('button', { name: /radar/i })).toBeTruthy();
         rerender(<CurrentWeather {...props} hideRadarButton />);
         expect(screen.queryByRole('button', { name: /radar/i })).toBeNull();
-        expect(screen.getByRole('button', { name: /Hora a hora AROME HD/ })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Hora a hora/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Afegir als favorits' })).toBeTruthy();
     });
 
@@ -78,7 +79,7 @@ describe('CurrentWeather → targeta compacta', () => {
         render(
             <CurrentWeather
                 data={data} effectiveCode={1} unit="C" lang="ca" isFavorite={false} onToggleFavorite={() => {}}
-                onShowRadar={() => {}} onShowRegionalModel={() => {}} aqiData={null} hideRadarButton
+                onShowRadar={() => {}} aqiData={null} hideRadarButton
             />
         );
         const star = screen.getByRole('button', { name: 'Afegir als favorits' });
