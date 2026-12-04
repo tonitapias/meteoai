@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { atPhrase, axisMarks, formatExcess, formatLaneRange, spanLabel, spanPhrase } from './hdDivergenceText';
+import { atPhrase, axisMarks, formatExcess, formatLaneRange, rangePhrase } from './hdDivergenceText';
 import type { HdHour } from '../../utils/hdDivergence';
 
 const hour = (time: string): HdHour => ({
@@ -16,20 +16,11 @@ const HOURS = Array.from({ length: 16 }, (_, i) => {
 });
 
 describe('hdDivergenceText — temps', () => {
-    it('trams curts: una hora, el mateix dia o travessant la mitjanit', () => {
-        expect(spanLabel(HOURS, 0, 0, 'ca')).toBe('dj 22 h');
-        expect(spanLabel(HOURS, 8, 13, 'ca')).toBe('dv 06 → 11 h');
-        expect(spanLabel(HOURS, 0, 15, 'ca')).toBe('dj 22 h\n→ dv 13 h');
-        expect(spanLabel(HOURS, 8, 13, 'en')).toBe('Fri 06:00 → 11:00');
-    });
-
-    it('en frase, amb les elisions del català («a la 1 h», «d\'1», «d\'11») i el castellà («a la 1 h»)', () => {
-        expect(spanPhrase(HOURS, 3, 3, 'ca')).toBe('divendres a la 1 h');
-        expect(spanPhrase(HOURS, 3, 6, 'ca')).toBe("divendres d'1 a 4 h");
-        expect(spanPhrase(HOURS, 13, 15, 'ca')).toBe("divendres d'11 a 13 h");
-        expect(spanPhrase(HOURS, 0, 15, 'ca')).toBe('de dijous a les 22 h a divendres a les 13 h');
-        expect(spanPhrase(HOURS, 0, 3, 'es')).toBe('del jueves a las 22 h al viernes a la 1 h');
-        expect(spanPhrase(HOURS, 8, 13, 'fr')).toBe('vendredi de 6 h à 11 h');
+    it('una hora en frase, amb «a la 1 h» en català i en castellà', () => {
+        expect(atPhrase(HOURS[3].time, 'ca')).toBe('divendres a la 1 h');
+        expect(atPhrase(HOURS[0].time, 'ca')).toBe('dijous a les 22 h');
+        expect(atPhrase(HOURS[3].time, 'es')).toBe('viernes a la 1 h');
+        expect(atPhrase(HOURS[8].time, 'fr')).toBe('vendredi à 6 h');
         expect(atPhrase(HOURS[15].time, 'en')).toBe('Friday at 13:00');
     });
 
@@ -54,6 +45,19 @@ describe('hdDivergenceText — xifres', () => {
         expect(formatExcess('gust', 21, false, ca)).toBe('+21');
         expect(formatExcess('wind', -6.4, false, ca)).toBe('−6');
         expect(formatExcess('precip', 2, true, ca)).toBe('+1,4 cm');
+    });
+
+    // La frase de la targeta: «Els models globals, de 7 a 13 km/h.»
+    it('el marge en frase, amb la unitat al final i les elisions del català («d\'1», «d\'11», però «de 7»)', () => {
+        expect(rangePhrase('gust', { lo: 7, hi: 13 }, false, ca)).toBe('de 7 a 13 km/h');
+        expect(rangePhrase('gust', { lo: 11, hi: 19 }, false, ca)).toBe("d'11 a 19 km/h");
+        expect(rangePhrase('precip', { lo: 1.2, hi: 2.4 }, false, ca)).toBe("d'1,2 a 2,4 mm");
+        expect(rangePhrase('temp', { lo: 15.2, hi: 15.6 }, false, ca)).toBe('de 15,2 a 15,6°');
+        expect(rangePhrase('temp', { lo: -1.5, hi: 1 }, false, ca)).toBe('de −1,5 a 1,0°');
+        expect(rangePhrase('gust', { lo: 12.2, hi: 11.8 }, false, ca)).toBe('12 km/h');
+        expect(rangePhrase('gust', { lo: 7, hi: 13 }, false, { lang: 'es', unit: 'C' })).toBe('de 7 a 13 km/h');
+        expect(rangePhrase('gust', { lo: 7, hi: 13 }, false, { lang: 'en', unit: 'C' })).toBe('7 to 13 km/h');
+        expect(rangePhrase('gust', { lo: 7, hi: 13 }, false, { lang: 'fr', unit: 'C' })).toBe('de 7 à 13 km/h');
     });
 
     it('en °F, enters (i la diferència també en °F)', () => {

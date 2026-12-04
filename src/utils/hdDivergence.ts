@@ -233,9 +233,19 @@ export const buildHdDivergence = (
     }
     episodes.sort((a, b) => b.score - a.score || a.start - b.start);
 
-    const strong = episodes.some(e => Math.abs(e.peakExcess) >= HD_STRONG_FACTOR * HD_THRESHOLDS[e.lane]);
-    return { hours, episodes, strong };
+    return { hours, episodes, strong: episodes.some(isStrongEpisode) };
 };
+
+/** L'episodi és una diferència clara: en algun moment surt del marge HD_STRONG_FACTOR vegades el llindar o més. */
+export const isStrongEpisode = (e: HdEpisode): boolean =>
+    Math.abs(e.peakExcess) >= HD_STRONG_FACTOR * HD_THRESHOLDS[e.lane];
+
+/** Els models globals que han arribat a la finestra (un model sense cap dada no surt enlloc). */
+export const globalsWithData = (d: HdDivergence, series: HourlyChartSeries): ChartModelKey[] =>
+    CHART_MODEL_KEYS.filter(k => d.hours.some((_, i) => {
+        const p = series.comparison?.[k]?.[i];
+        return !!p && hdLaneValue(p, 'temp') !== null;
+    }));
 
 /** Cap model regional no passa de 60 h; el límit només evita llegir la setmana sencera si una marca falla. */
 export const HD_MAX_HOURS = 72;

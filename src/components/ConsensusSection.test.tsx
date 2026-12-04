@@ -43,14 +43,14 @@ describe('ConsensusSection → «Què hi veu l\'HD»', () => {
     it('amb AROME HD (Tortosa): la comparació surt de la previsió que ja hi ha, sense cap petició', () => {
         const fetchSpy = vi.spyOn(globalThis, 'fetch');
         render(<ConsensusSection weatherData={weather()} lang="ca" />);
-        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Ratxes de fins a 38 km/h, per sobre de tots els globals');
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('AROME HD hi veu ratxes més fortes que els models globals');
         expect(screen.getByText('fins dj 19 h')).toBeTruthy();
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('amb la previsió desada (sense connexió) també hi és', () => {
         render(<ConsensusSection weatherData={weather({ offline: true })} lang="ca" />);
-        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Ratxes de fins a 38 km/h, per sobre de tots els globals');
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('AROME HD hi veu ratxes més fortes que els models globals');
     });
 
     it('fora de cap malla HD (Buenos Aires): la targeta que ho diu', () => {

@@ -357,7 +357,7 @@ export const fr = {
     modelBestMatch: "Best Match (Open-Meteo)",
     step2Title: "Modèle haute résolution",
     step2Badge: "14 modèles nationaux",
-    step2Text: "Les montagnes, les vallées et la côte modifient le vent, la température et la pluie d'un endroit à l'autre. Selon votre position, l'app choisit d'elle-même le modèle national de plus haute résolution qui couvre votre zone, avec une maille de 1 à 5 km, pour voir votre commune ou votre vallée plus en détail. Il couvre les premiers jours ; ensuite, la prévision continue avec les modèles globaux. Dans l'onglet Prévisions, « Ce que voit la haute résolution » vous dit où et de combien il s'écarte des modèles globaux : température, vent, rafales et pluie.",
+    step2Text: "Les montagnes, les vallées et la côte modifient le vent, la température et la pluie d'un endroit à l'autre. Selon votre position, l'app choisit d'elle-même le modèle national de plus haute résolution qui couvre votre zone, avec une maille de 1 à 5 km, pour voir votre commune ou votre vallée plus en détail. Il couvre les premiers jours ; ensuite, la prévision continue avec les modèles globaux. Dans l'onglet Prévisions, « Ce que voit la haute résolution » vous dit en quoi il s'écarte des modèles globaux (température, vent, rafales ou pluie) et quand.",
     coverageLabel: "Où :",
     coverageText: "une grande partie de l'Europe (d'une bonne partie de la péninsule Ibérique, de la France et des îles Britanniques jusqu'aux pays nordiques, à l'Islande, aux pays baltes, à la Roumanie et à la Bulgarie), les États-Unis, le Canada, le Japon et la Corée.",
     coverageNote: "Chaque zone utilise le sien : AROME, ICON-D2, UKMO, HRRR, JMA… En dehors de ces zones, la prévision provient des modèles globaux (étape 1).",

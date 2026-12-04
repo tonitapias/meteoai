@@ -357,7 +357,7 @@ export const en = {
     modelBestMatch: "Best Match (Open-Meteo)",
     step2Title: "High-resolution model",
     step2Badge: "14 national models",
-    step2Text: "Mountains, valleys and coastlines change the wind, temperature and rain from one place to the next. Depending on where you are, the app automatically picks the highest-resolution national model that reaches you, on a 1 to 5 km grid, to show your town or valley in more detail. It covers the first few days; after that, the forecast continues with the global models. In the Forecast tab, “What high resolution sees” tells you where and by how much it departs from the global models: temperature, wind, gusts and rain.",
+    step2Text: "Mountains, valleys and coastlines change the wind, temperature and rain from one place to the next. Depending on where you are, the app automatically picks the highest-resolution national model that reaches you, on a 1 to 5 km grid, to show your town or valley in more detail. It covers the first few days; after that, the forecast continues with the global models. In the Forecast tab, “What high resolution sees” tells you where it departs from the global models (temperature, wind, gusts or rain) and when.",
     coverageLabel: "Where:",
     coverageText: "most of Europe (from much of the Iberian Peninsula, France and the British Isles to the Nordic countries, Iceland, the Baltic states, Romania and Bulgaria), the United States, Canada, Japan and Korea.",
     coverageNote: "Each area uses its own: AROME, ICON-D2, UKMO, HRRR, JMA… Outside these areas, the forecast comes from the global models (step 1).",

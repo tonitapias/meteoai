@@ -362,7 +362,7 @@ export const ca = {
     modelBestMatch: "Best Match (Open-Meteo)",
     step2Title: "Model d'alta resolució",
     step2Badge: "14 models nacionals",
-    step2Text: "Les muntanyes, les valls i la costa canvien el vent, la temperatura i la pluja d'un lloc a l'altre. Segons on siguis, l'app tria sola el model nacional de més resolució que hi arriba, amb una malla d'1 a 5 km, per veure el teu poble o la teva vall amb més detall. Cobreix els primers dies; després, la previsió continua amb els models globals. A la pestanya Previsió, «Què hi veu l'alta resolució» et diu on i quant se separa dels globals: temperatura, vent, ratxes i pluja.",
+    step2Text: "Les muntanyes, les valls i la costa canvien el vent, la temperatura i la pluja d'un lloc a l'altre. Segons on siguis, l'app tria sola el model nacional de més resolució que hi arriba, amb una malla d'1 a 5 km, per veure el teu poble o la teva vall amb més detall. Cobreix els primers dies; després, la previsió continua amb els models globals. A la pestanya Previsió, «Què hi veu l'alta resolució» et diu en què se separa dels models globals (temperatura, vent, ratxes o pluja) i quan.",
     coverageLabel: "On n'hi ha:",
     coverageText: "gran part d'Europa (de bona part de la península Ibèrica, França i les illes Britàniques fins als països nòrdics, Islàndia, els països bàltics, Romania i Bulgària), els Estats Units, el Canadà, el Japó i Corea.",
     coverageNote: "Cada zona fa servir el seu: AROME, ICON-D2, UKMO, HRRR, JMA… Fora d'aquestes zones, la previsió surt dels models globals (pas 1).",
