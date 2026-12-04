@@ -1,8 +1,19 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.75.0...v3.76.0](https://github.com/tonitapias/meteoai/compare/v3.75.0...v3.76.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.76.0...v3.77.0](https://github.com/tonitapias/meteoai/compare/v3.76.0...v3.77.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🧭 Novetats de la v3.77.0: l'alta resolució, en quatre files
+
+- **«Què hi veu l'alta resolució», més fàcil de llegir.** La targeta de la v3.76.0 tenia quatre carrils d'una cel·la per hora i fins a tres «moments» a sota: costava trobar-hi la resposta i, al mòbil, les cel·les eren massa petites per tocar-les. Ara diu primer la resposta en paraules, sense xifres («AROME HD hi veu ratxes més fortes que els models globals»), i a sota l'hora on més se n'allunya, amb les dues xifres («Dissabte a les 7 h: 35 km/h. Els models globals, de 7 a 12 km/h.»).
+- **Quatre files: temperatura, vent, ratxes i pluja.** Cadascuna diu amb una paraula com és el model regional: «igual», «gairebé igual», «més alta» o «més baixa», «més fort» o «més fluix», «més fortes» o «més fluixes», «més» o «menys», o totes dues coses si passen en moments diferents. Només les files amb una diferència clara porten la franja de les hores, i tota la fila es toca i obre «Hora a hora» a l'hora on més se n'allunya. Si només hi ha diferències petites, la targeta diu que l'HD diu «gairebé el mateix» i les petites es veuen al detall.
+- **Paraules que no jutgen el temps que fa:** la temperatura és «més alta» o «més baixa» (abans, «més calor» o «més fred», encara que fes 2°), el vent «més fort» o «més fluix» i les ratxes «més fortes» o «més fluixes»; i sempre «els models globals», no «els globals» sol.
+- **El detall «Hora a hora», redibuixat.** Una pestanya per magnitud, amb un punt a les que tenen alguna diferència clara; a dalt, la frase de la fila i quantes hores surten del marge («31 de 46 hores fora del marge»), la franja de les hores i una llegenda. Les hores fora del marge tenen el fons tenyit, una vora de color i una línia del marge al punt del regional, amb quant en surt («+9»); les hores de nit són més fosques. A PC, la finestra fa 768 px d'amplada (abans, 512).
+- **«Compara els models», a tota la pantalla a PC.** Els quatre gràfics van en una graella de 2×2 que aprofita la pantalla, en lloc d'una columna estreta al mig.
+- **Un sol tipus de botó per als detalls grans.** «Compara els models» (Previsió), «Hora a hora · AROME HD» (al peu de les 24 hores, a Ara) i «Tot el detall» (Més enllà del teu cel, a Cel) són ara el mateix botó: una miniatura del que obren, el nom i una línia que diu què hi ha a dins («Cel, temperatura, pluja i vent de cada hora», «AROME HD i els 4 models globals, en gràfics», o quantes estacions hi ha i de quan són les mesures).
+- **La targeta d'Ara, sense el botó repetit.** El botó «Hora a hora · AROME HD · 1,5 km» de sota la targeta principal obria el mateix que el del peu de les 24 hores. Ara només hi ha aquest, i la targeta és més curta.
+- Als quatre idiomes.
 
 ## 🔭 Novetats de la v3.76.0: què hi veu l'alta resolució
 
