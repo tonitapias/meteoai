@@ -247,6 +247,7 @@ export const ca = {
     sky: "Cel",
     radar: "Radar",
     radarAria: "Obre el radar",
+    radarSub: "Pluja, llamps, satèl·lit i més capes",
     highlights: "Destacats",
     teaserPressure: "Pressió {v} hPa",
     teaserAir: "Qualitat de l'aire {v}",

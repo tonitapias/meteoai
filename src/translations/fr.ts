@@ -244,6 +244,7 @@ export const fr = {
     sky: "Ciel",
     radar: "Radar",
     radarAria: "Ouvrir le radar",
+    radarSub: "Pluie, éclairs, satellite et autres couches",
     highlights: "En bref",
     teaserPressure: "Pression {v} hPa",
     teaserAir: "Qualité de l'air : {v}",
