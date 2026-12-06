@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { atPhrase, axisMarks, formatExcess, formatLaneRange, rangePhrase } from './hdDivergenceText';
-import type { HdHour } from '../../utils/hdDivergence';
+import { atPhrase, axisMarks, formatExcess, formatLaneRange, isSnowHour, isSnowLane, rangePhrase } from './hdDivergenceText';
+import type { HdDivergence, HdHour } from '../../utils/hdDivergence';
 
 const hour = (time: string): HdHour => ({
     time, isDay: false,
@@ -8,6 +8,7 @@ const hour = (time: string): HdHour => ({
     hd: { temp: 10, wind: 5, gust: 10, precip: 0 },
     globals: { temp: null, wind: null, gust: null, precip: null },
     excess: { temp: 0, wind: 0, gust: 0, precip: 0 },
+    snow: 0,
 });
 // Dijous 3/12/2026 de 22 h a divendres a les 13 h.
 const HOURS = Array.from({ length: 16 }, (_, i) => {
@@ -64,5 +65,35 @@ describe('hdDivergenceText — xifres', () => {
         const f = { lang: 'en', unit: 'F' as const };
         expect(formatLaneRange('temp', { lo: 9, hi: 11 }, false, f)).toBe('48–52°');
         expect(formatExcess('temp', 2.5, false, f)).toBe('+5°');
+    });
+});
+
+describe('hdDivergenceText — pluja o neu', () => {
+    const divergence = (hours: HdHour[]): HdDivergence => ({ hours, episodes: [], strong: false });
+    const at = (snow: number, hd: number, globalsHi: number | null = null): HdHour => {
+        const h = hour('2026-12-07T03:00');
+        return { ...h, snow, hd: { ...h.hd, precip: hd }, globals: { ...h.globals, precip: globalsHi === null ? null : { lo: 0, hi: globalsHi } } };
+    };
+
+    it('una hora és de neu si el motor hi diu neu o aiguaneu, no per la temperatura', () => {
+        expect(isSnowHour(at(1, 0))).toBe(true);
+        expect(isSnowHour(at(0.5, 0))).toBe(true);
+        // Sant Feliu Sasserra, 06/12/2026: −4 °C a l'ECMWF de nit, però la isoterma a 2.570 m: el motor hi diu pluja.
+        expect(isSnowHour({ ...at(0, 0), hd: { ...at(0, 0).hd, temp: 1.5 }, globals: { ...at(0, 0).globals, temp: { lo: -3.9, hi: 3.6 } } })).toBe(false);
+    });
+
+    it('sense precipitació a cap model, la fila és de neu si la majoria de les hores hi nevaria', () => {
+        expect(isSnowLane(divergence([at(1, 0), at(1, 0), at(0, 0)]))).toBe(true);
+        // Nits fredes amb la cota molt amunt: només unes hores de neu, la fila és de pluja.
+        expect(isSnowLane(divergence([at(1, 0), at(0, 0), at(0, 0)]))).toBe(false);
+    });
+
+    it('amb precipitació, mana el que cau més (com a precipKind): la neu ha de ser almenys la meitat de l\'aigua', () => {
+        // Moltes hores de neu seca i la pluja a les hores de pluja: la fila és de pluja.
+        expect(isSnowLane(divergence([at(1, 0), at(1, 0), at(1, 0), at(0, 2, 1.5)]))).toBe(false);
+        // Neu a les hores en què en cau (també si només la donen els models globals).
+        expect(isSnowLane(divergence([at(0, 0), at(0, 0), at(1, 0, 1.2), at(0, 0.3)]))).toBe(true);
+        // Aiguaneu: la meitat de l'aigua és neu, i això ja la fa de neu.
+        expect(isSnowLane(divergence([at(0.5, 1), at(0, 0)]))).toBe(true);
     });
 });

@@ -17,8 +17,8 @@
 import type { ExtendedWeatherData, StrictCurrentWeather } from '../types/weatherLogicTypes';
 import type { WeatherUnit } from './formatters';
 import { getInversionCorrectedTemp } from './rules/temperatureCorrections';
-import { isSnowLevelInversion, resolveSnowLevel } from './rules/winterRules';
-import { resolveIsDay } from './hourlyWeatherCode';
+import { isSnowLevelInversion, resolveSnowLevel, surfacePrecipType, type SurfacePrecipType } from './rules/winterRules';
+import { extrapolateFreezingLevel, resolveIsDay } from './hourlyWeatherCode';
 import { REGIONAL_FREEZING_FLAG_KEY, REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 import { extractValidArrayNum, extractValidNum, getSafeLatitude, getSafeMonthFromIso } from './weatherMath';
 
@@ -49,6 +49,13 @@ export type HourlyChartPoint = {
      * (rules/winterRules.ts::isSnowLevelInversion). Opcional perquè les sèries antigues dels tests no el porten.
      */
     snowInversion?: boolean;
+    /**
+     * Què arribaria a terra en aquesta hora si hi precipités, amb la regla de la neu del motor (rules/winterRules.ts::
+     * surfacePrecipType: temperatura CRUA a 2 m, la isoterma de `snowLevel` —o, sense, l'estimada des de la temperatura,
+     * com el motor— i l'altitud del lloc). A la línia principal és la regla que decideix la icona i els cm de cada hora.
+     * null sense temperatura. Opcional perquè les sèries antigues dels tests no el porten.
+     */
+    precipType?: SurfacePrecipType | null;
     /**
      * La isoterma de la línia PRINCIPAL ve del model regional. Molts no la publiquen (AROME HD, ALADIN-CE...) i hi
      * queda la del global: llavors la cota no porta el nom del regional. Sempre false als models de comparació.
@@ -146,6 +153,9 @@ export const buildHourlyChartSeries = (
             // La cota es jutja amb la temperatura CRUA del mateix model (la corregida és només per mostrar).
             snowLevel: resolveSnowLevel(snowSource, elevation, rawTemp),
             snowInversion: isSnowLevelInversion(snowSource, elevation, rawTemp),
+            precipType: rawTemp === null
+                ? null
+                : surfacePrecipType(rawTemp, snowSource ?? extrapolateFreezingLevel(elevation, rawTemp), elevation),
             snowRegional,
             regional,
             isDay

@@ -9,7 +9,6 @@
 import type { Language } from '../../translations';
 import { CHART_COLORS } from '../../constants/chartColors';
 import { formatDecimal, getSafeLocale, type WeatherUnit } from '../../utils/formatters';
-import { isConsensusSnowRisk } from '../../utils/consensusMath';
 import { snowCmFromWater } from '../../utils/precipKind';
 import { toUserTemp, toUserTempDelta } from '../../utils/temperatureDetail';
 import {
@@ -359,8 +358,13 @@ export interface HdFormat {
     unit: WeatherUnit;
 }
 
-/** La pluja d'aquesta hora es diu neu (en cm) si fa fred al regional o al global més fred (la regla d'abans). */
-export const isSnowHour = (h: HdHour): boolean => isConsensusSnowRisk(h.hd.temp, h.globals.temp?.lo ?? null);
+/**
+ * La precipitació d'aquesta hora es diu neu (en cm) si el motor hi diu neu o aiguaneu (HdHour.snow), com a la resta de
+ * l'app: amb aiguaneu, la meitat de l'aigua és neu i, com a precipKind.ts, això ja fa la xifra en cm.
+ * ABANS: neu si el regional o el global més fred feien 2 °C o menys. A Sant Feliu Sasserra (613 m, 06/12/2026), amb la
+ * isoterma 0 °C entre 2.300 i 3.000 m, les nits a 1-2 °C (l'ECMWF a −4 °C) feien dir «Neu» i cm a la fila de la pluja.
+ */
+export const isSnowHour = (h: HdHour): boolean => h.snow >= 0.5;
 
 /** Les sèries són en °C; en °F, enters (com la resta de l'app). */
 export const tempNumber = (c: number, f: HdFormat): string =>
@@ -476,11 +480,24 @@ export interface HdSummary {
     hasStrips: boolean;
 }
 
-/** La pluja d'un episodi es diu neu si fa fred a l'hora on més en dona. */
+/** La precipitació d'un episodi es diu neu si el motor hi diu neu a l'hora on més en dona (isSnowHour). */
 export const episodeSnow = (d: HdDivergence, e: HdEpisode): boolean => e.lane === 'precip' && isSnowHour(d.hours[e.peak]);
 
-/** La pluja de la fila es diu neu si la majoria de les hores fan fred. */
-export const isSnowLane = (d: HdDivergence): boolean => d.hours.filter(isSnowHour).length * 2 > d.hours.length;
+/** La precipitació en joc en una hora (mm): la més gran de l'HD i dels models globals. */
+const precipAt = (h: HdHour): number => Math.max(0, h.hd.precip ?? 0, h.globals.precip?.hi ?? 0);
+
+/**
+ * La fila es diu «Neu» (i tot en cm) si el que cau a la finestra és sobretot neu: com a precipKind.ts, mana el que cau més
+ * (l'aigua de la neu, almenys la meitat del total). Sense precipitació a cap model, si la majoria de les hores hi nevaria.
+ */
+export const isSnowLane = (d: HdDivergence): boolean => {
+    const total = d.hours.reduce((sum, h) => sum + precipAt(h), 0);
+    if (total > 0) {
+        const snowWater = d.hours.reduce((sum, h) => sum + precipAt(h) * h.snow, 0);
+        return snowWater >= total - snowWater;
+    }
+    return d.hours.filter(isSnowHour).length * 2 > d.hours.length;
+};
 
 export const laneNames = (d: HdDivergence, lang: Language | string): Record<HdLane, string> => {
     const t = hdStrings(lang);

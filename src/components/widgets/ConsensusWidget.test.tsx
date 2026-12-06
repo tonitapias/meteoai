@@ -40,11 +40,18 @@ const COLD = build(8, {
     ecmwf: i => ({ temp: 0, precip: i === 2 ? 0.5 : 0 }),
     gfs: () => ({ temp: 2 }), icon: () => ({ temp: 1 }), aifs: () => ({ temp: 1 }),
 });
-// La mateixa neu de més, amb la temperatura dins del marge: la neu fa el titular.
+// La mateixa neu de més, amb la temperatura dins del marge: la neu fa el titular (el motor hi diu neu).
 const SNOW = build(8, {
-    hd: i => ({ temp: 0, precip: i === 2 ? 2 : 0 }),
+    hd: i => ({ temp: 0, precip: i === 2 ? 2 : 0, precipType: 'snow' }),
     ecmwf: i => ({ temp: 0, precip: i === 2 ? 0.5 : 0 }),
     gfs: () => ({ temp: 0 }), icon: () => ({ temp: 0 }), aifs: () => ({ temp: 0 }),
+});
+// Sant Feliu Sasserra (613 m), 06/12/2026: nits a 1-2 °C (l'ECMWF a −4 °C) amb la isoterma 0 °C a 2.570 m. El motor hi
+// diu pluja, i a les 21 h l'AROME HD en dona més que els globals.
+const COLD_NIGHT_RAIN = build(8, {
+    hd: i => ({ temp: 1.5, precip: i === 2 ? 2 : 0, precipType: 'rain' }),
+    ecmwf: i => ({ temp: -3.9, precip: i === 2 ? 0.5 : 0 }),
+    gfs: () => ({ temp: 3.6 }), icon: () => ({ temp: 0.8 }), aifs: () => ({ temp: 0.3 }),
 });
 const CALM = build(6);
 // Una sola hora 1,2° per sobre: diferència petita (per sota d'1,5 vegades el llindar), no fa titular.
@@ -127,6 +134,15 @@ describe('ConsensusWidget — la resposta', () => {
         expect(container.textContent).not.toMatch(/\d mm/);
     });
 
+    // Abans, 2 °C o menys al regional o al global més fred ja deien «Neu» i cm, encara que la cota fos a 2.000 m més amunt.
+    it('amb nits fredes però la cota molt per sobre, és pluja en mm (la regla de la neu del motor, no la temperatura)', () => {
+        const { container } = render(card(COLD_NIGHT_RAIN));
+        expect(headline()).toBe('AROME HD hi veu més pluja que els models globals');
+        expect(sub()).toBe('Dijous a les 21 h: 2 mm. Els models globals, de 0 a 0,5 mm.');
+        expect(row('Pluja hora a hora: més que els models globals')).toBeTruthy();
+        expect(container.textContent).not.toMatch(/\bNeu\b|\d cm/);
+    });
+
     it('quan coincideixen, ho diu, totes les files diuen «igual» i no hi ha franges', () => {
         const { container } = render(card(CALM));
         expect(headline()).toBe('AROME HD diu el mateix que els models globals');
@@ -169,7 +185,7 @@ describe('ConsensusWidget — les quatre files', () => {
     });
 
     it.each(['ca', 'es', 'en', 'fr'] as const)('en %s, cap clau sense omplir, titular sense xifres i «models globals» sencer', lang => {
-        for (const data of [GUSTS, COLD, SNOW, CALM, WEAK, BOTH, DRY, WIND]) {
+        for (const data of [GUSTS, COLD, SNOW, COLD_NIGHT_RAIN, CALM, WEAK, BOTH, DRY, WIND]) {
             const { container, unmount } = render(card(data, lang));
             expect(container.textContent).not.toMatch(/[{}]|\bGLO\b|\bLOC\b|Δ|best_match|més calor|més fred|més ratxa|\bels globals|\blos globales/);
             expect(headline()!.length).toBeGreaterThan(10);

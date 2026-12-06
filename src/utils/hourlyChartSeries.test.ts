@@ -276,6 +276,20 @@ describe('buildHourlyChartSeries', () => {
             expect(comparison?.gfs[0].snowInversion).toBe(false);
         });
 
+        // Què arribaria a terra si hi precipités: la regla del motor (surfacePrecipType), la que decideix la icona.
+        it('el tipus de precipitació de cada hora és el del motor: temperatura crua, isoterma i altitud', () => {
+            // Sant Feliu Sasserra (613 m), 06/12/2026: 2 °C de nit amb la isoterma a 2.570 m → pluja, no neu.
+            const warmAloft = makeData(calmClearNight({ temperature_2m: [2, 2, 2, 0.5, -1, null], freezing_level_height: fillArr(2570) }));
+            (warmAloft as unknown as { elevation: number }).elevation = 613;
+            expect(buildHourlyChartSeries(warmAloft, idx, 'C').primary.map(p => p.precipType))
+                .toEqual(['rain', 'rain', 'rain', 'snow', 'inversion', null]);
+            // Pas de la Casa (2.080 m): 3 °C amb la isoterma a 2.200 m → aiguaneu; sense isoterma, l'estimada (com el motor).
+            const mountain = makeData(calmClearNight({ temperature_2m: [3, 3, 3, 3, -3, -3], freezing_level_height: [2200, 2200, 2200, 2200, null, null] }));
+            (mountain as unknown as { elevation: number }).elevation = 2080;
+            expect(buildHourlyChartSeries(mountain, idx, 'C').primary.map(p => p.precipType))
+                .toEqual(['sleet', 'sleet', 'sleet', 'sleet', 'snow', 'snow']);
+        });
+
         it('la cota porta el nom del regional només a les hores en què la isoterma és seva', () => {
             const hourly = calmClearNight({ regional_freezing_level_height: [1, 1, null, null, null, null] });
             const { primary } = buildHourlyChartSeries(makeData(hourly), idx, 'C');
