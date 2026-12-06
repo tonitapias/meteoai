@@ -143,11 +143,23 @@ export const REGIONAL_MODELS: RegionalModel[] = [
         bbox: { minLat: 54.0, maxLat: 67.0, minLon: -25.0, maxLon: 31.0 }
     },
     {
+        // La vora oest del domini real és en diagonal (de -8,25° a 38° N fins a -9,34° a 44° N) i la sud, a ~37,8° N.
+        // Per aquestes vores entren els fronts atlàntics, i AROME necessita uns 70-100 km per formar-ne la pluja: a
+        // prop seu en fa molt menys de la real. Per això la cantonada sud-oest (Alentejo i sud de la Beira Baixa)
+        // en queda fora i hi va el model global. Verificat el 07-12-2026 amb els pluviòmetres oficials (AEMET, IPMA)
+        // d'un any: a Beja AROME troba 25 dels 78 dies de pluja (el global, 57), en fa el 45 % de la real i hi
+        // erra més la temperatura (+0,5 °C); a Badajoz, Càceres i Ourense és igual o millor que el global. Per on
+        // passa el tall, un mapa d'AROME contra el global: a l'oest de -7° i al sud de 40° N perd entre un quart i
+        // tres quarts dels dies de pluja. No l'eixamplis a Galícia ni a Portugal pel mateix motiu (Porto, Vigo).
         id: 'AROME_HD',
         apiModelId: 'meteofrance_arome_france_hd',
         label: 'AROME HD',
         resolutionKm: 1.5,
-        bbox: { minLat: 38.0, maxLat: 53.0, minLon: -8.0, maxLon: 12.0 }
+        bbox: [
+            { minLat: 40.0, maxLat: 53.0, minLon: -8.0, maxLon: 12.0 },
+            // Al sud de 40° N, només a l'est de -7°: Badajoz i Mérida hi són; Évora, Beja, Elvas i Portalegre, no.
+            { minLat: 38.0, maxLat: 40.0, minLon: -7.0, maxLon: 12.0 }
+        ]
     },
     {
         id: 'ICON_D2',
