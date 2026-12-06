@@ -34,6 +34,15 @@ jobs:
       - name: Run API Contract Test
         run: npx vitest run src/test/api-contract.test.ts
 
+      # 4b. ELS 14 MODELS REGIONALS D'ALTA RESOLUCIÓ (constants/regionalModels.ts)
+      # Open-Meteo pot retirar un model sense cap error: respon 200 amb totes les
+      # hores buides i l'app passa en silenci als models globals (GeoSphere AROME
+      # Àustria, retirat el 04-11-2026: un mes sense que res avisés). S'executa
+      # encara que el pas anterior hagi fallat.
+      - name: Run Regional Models Contract Test
+        if: ${{ !cancelled() }}
+        run: npx vitest run src/test/regional-models-api-contract.test.ts
+
       # 5. EXECUTAR EL TEST DE CONTRACTE DE LES 7 FONTS D'ALERTES OFICIALS
       # Prova cada font OFICIAL directament (no només el worker, que sempre
       # respon 200+[] encara que la font estigui trencada — "fail-open").
@@ -42,7 +51,10 @@ jobs:
       # tests se salten automàticament en lloc de fallar.
       # GITHUB_TOKEN (automàtic, no cal crear-lo) evita el 403 de l'API de
       # GitHub sense token al test d'Itàlia: les IP dels runners són compartides.
+      # S'executa encara que un pas anterior hagi fallat (un model regional
+      # retirat no ha d'amagar l'estat de les alertes).
       - name: Run Official Alerts API Contract Test
+        if: ${{ !cancelled() }}
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           METEOCAT_API_KEY: ${{ secrets.METEOCAT_API_KEY }}
