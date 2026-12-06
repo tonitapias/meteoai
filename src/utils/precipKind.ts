@@ -1,8 +1,9 @@
 // src/utils/precipKind.ts
 // Pluja en mm, neu en cm: la regla única que decideix en quina unitat surt una quantitat de precipitació a tota l'app
 // (llista de 7 dies, gràfic de tendència, tira de 24 h, detall del dia, gràfic de les pròximes 24 h, previsió immediata,
-// modal del model regional i el resum que rep la IA). «Què hi veu l'HD» no la fa servir: compara l'aigua de cada model i
-// en diu neu per la temperatura (consensusMath.ts::isConsensusSnowRisk), amb els mateixos 0,7 cm per mm.
+// modal del model regional i el resum que rep la IA). «Què hi veu l'HD» compara l'aigua de cada model: hi pesa cada hora
+// amb la regla de la neu del motor i hi aplica el mateix «mana el que cau més» (hdDivergenceText.ts::isSnowLane), amb els
+// mateixos 0,7 cm per mm.
 //
 // ABANS: només es deia "cm" a partir de 0,2 cm de neu, sense mirar la pluja. Al Pas de la Casa (23/11/2026), en plena
 // "Nevada feble", la tira de 24 h deia "0,1 mm" i el detall "neu, 0,2 mm"; i un dia de 20 mm de pluja amb 0,3 cm de neu

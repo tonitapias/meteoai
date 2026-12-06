@@ -42,7 +42,11 @@ export const resolveFreezingLevel = (
     elevation: number,
     rawTemp: number | null,
     comparison?: HourlyComparison
-): number => resolveModelFreezingLevel(hourly, idx, comparison) ?? elevation + ((rawTemp ?? 0) / 0.0065);
+): number => resolveModelFreezingLevel(hourly, idx, comparison) ?? extrapolateFreezingLevel(elevation, rawTemp);
+
+/** L'últim recurs de resolveFreezingLevel: la isoterma 0 °C des de la temperatura de superfície (6,5 °C/km). */
+export const extrapolateFreezingLevel = (elevation: number, rawTemp: number | null): number =>
+    elevation + ((rawTemp ?? 0) / 0.0065);
 
 /**
  * Només les dues primeres opcions de resolveFreezingLevel: la isoterma d'un model de debò, o null. És la que es pot

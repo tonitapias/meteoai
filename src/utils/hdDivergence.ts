@@ -11,6 +11,7 @@
 // en °C): la mateixa xifra que el gràfic de sobre, sense cap petició de xarxa.
 import { REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
+import type { SurfacePrecipType } from './rules/winterRules';
 import { buildHourlyChartSeries, CHART_MODEL_KEYS, type ChartModelKey, type HourlyChartPoint, type HourlyChartSeries } from './hourlyChartSeries';
 
 export const HD_LANES = ['temp', 'wind', 'gust', 'precip'] as const;
@@ -68,7 +69,18 @@ export interface HdHour {
     globals: Record<HdLane, HdRange | null>;
     /** Quant en surt l'HD: + per sobre del més alt, − per sota del més baix, 0 dins del marge (o per sota del llindar). */
     excess: Record<HdLane, number>;
+    /**
+     * Quina part del que hi caigués seria neu: 1 neu, 0,5 aiguaneu, 0 pluja (o sense temperatura). És la regla del motor a
+     * la línia principal (HourlyChartPoint.precipType), la que decideix la icona i els cm de la resta de l'app, amb els
+     * mateixos pesos que engineSnowfall.ts. Amb inversió el motor també hi diu neu.
+     */
+    snow: number;
 }
+
+const SNOW_SHARE: Readonly<Record<SurfacePrecipType, number>> = { snow: 1, inversion: 1, sleet: 0.5, rain: 0 };
+
+/** La part de neu d'una hora (HdHour.snow) a partir del tipus de precipitació del motor. */
+export const snowShareOf = (type: SurfacePrecipType | null | undefined): number => (type ? SNOW_SHARE[type] : 0);
 
 export interface HdEpisode {
     lane: HdLane;
@@ -194,7 +206,9 @@ export const buildHdDivergence = (
             excess[lane] = excessOutside(hd[lane], globals[lane], HD_THRESHOLDS[lane]);
         }
         const globalPoints = CHART_MODEL_KEYS.map(k => comparison[k]?.[i]).filter((g): g is HourlyChartPoint => !!g);
-        hours.push({ time: p.time, isDay: p.isDay, dir: dirOf(p, hd.wind, globalPoints), hd, globals, excess });
+        hours.push({
+            time: p.time, isDay: p.isDay, dir: dirOf(p, hd.wind, globalPoints), hd, globals, excess, snow: snowShareOf(p.precipType),
+        });
     }
 
     // Sense cap hora amb marge de temperatura no hi ha res a comparar (els globals no han arribat).

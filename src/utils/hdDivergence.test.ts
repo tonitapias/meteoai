@@ -154,6 +154,13 @@ describe('buildHdDivergence', () => {
         const { primary, comparison } = build(5, { hd: i => ({ temp: i === 0 ? 15 : 10, gusts: i === 1 ? 40 : 10, wind: i === 2 ? 20 : 5 }) });
         expect(hoursInsideCount(buildHdDivergence(primary, comparison)!)).toBe(2);
     });
+
+    // La part de neu de cada hora és la del motor a la línia principal (pesos d'engineSnowfall.ts), no la temperatura.
+    it('la neu de cada hora surt del tipus de precipitació del motor: neu i inversió 1, aiguaneu 0,5, pluja 0', () => {
+        const types = ['snow', 'inversion', 'sleet', 'rain', null, undefined] as const;
+        const { primary, comparison } = build(6, { hd: i => ({ temp: 0, precipType: types[i] }) });
+        expect(buildHdDivergence(primary, comparison)!.hours.map(h => h.snow)).toEqual([1, 1, 0.5, 0, 0, 0]);
+    });
 });
 
 describe('direcció del vent', () => {
