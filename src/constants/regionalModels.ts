@@ -45,9 +45,9 @@ const pointInModelBBox = (lat: number, lon: number, m: RegionalModel): boolean =
 //   el seu domini real és estrictament Txèquia (fora d'aquesta zona l'API
 //   torna una resposta degenerada sense camp `hourly`, capturada pel mateix
 //   "mode paracaigudes" que ja gestiona qualsevol fallada de model regional),
-//   mentre que `geosphere_arome_austria` és més generós del que el seu nom
-//   suggereix (verificat retornant dades reals fins i tot a Munic, DE) —
-//   posar-lo primer robaria la franja fronterera txeca-austríaca a CHMI.
+//   mentre que el model de GeoSphere arriba molt més enllà d'Àustria (vegeu
+//   la nota de la seva entrada) — posar-lo primer robaria la franja
+//   fronterera txeca-austríaca a CHMI.
 // - MetNo abans d'ICON_D2: el sud de Dinamarca (~54,5-55°N) toca el límit
 //   superior del bbox d'ICON_D2.
 // - DMI és el més ampli d'aquest grup nòrdic (domini "Centreeuropa i Nòrdics
@@ -114,10 +114,18 @@ export const REGIONAL_MODELS: RegionalModel[] = [
         bbox: { minLat: 48.5, maxLat: 51.1, minLon: 12.0, maxLon: 18.9 }
     },
     {
+        // C-LAEF AlpeAdria (passada de control), d'1 km. Substitueix AROME Austria (`geosphere_arome_austria`, 2,5 km),
+        // que GeoSphere va retirar el 04-11-2026: Open-Meteo el continuava servint amb totes les hores buides, sense
+        // cap error, i Àustria va anar un mes amb els models globals (l'avís ara és src/test/regional-models-api-contract).
+        // El seu domini és molt més ampli que el rectangle (verificat el 06-12-2026: de Frankfurt i Estrasburg a
+        // Belgrad i de Praga a Florència; no Roma, Berlín, Lió ni Varsòvia), però aquí només en fa Àustria, com feia
+        // AROME Austria: als altres llocs ja hi ha models nacionals i fer 1 km no vol dir que sigui millor. No el
+        // canviïs per `geosphere_seamless`: després de 2,5 dies continua amb l'ECMWF fins a 15 dies (i també fora del
+        // domini), i l'injector escriuria aquests dies a sobre de la previsió global.
         id: 'GEOSPHERE_AT',
-        apiModelId: 'geosphere_arome_austria',
+        apiModelId: 'geosphere_claef_austria',
         label: 'GeoSphere AT',
-        resolutionKm: 2.5,
+        resolutionKm: 1.0,
         bbox: { minLat: 46.3, maxLat: 49.1, minLon: 9.4, maxLon: 17.3 }
     },
     {
