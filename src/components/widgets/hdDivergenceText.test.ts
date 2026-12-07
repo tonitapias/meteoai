@@ -69,7 +69,7 @@ describe('hdDivergenceText — xifres', () => {
 });
 
 describe('hdDivergenceText — pluja o neu', () => {
-    const divergence = (hours: HdHour[]): HdDivergence => ({ hours, episodes: [], strong: false });
+    const divergence = (hours: HdHour[]): HdDivergence => ({ hours, episodes: [], strong: false, copies: [] });
     const at = (snow: number, hd: number, globalsHi: number | null = null): HdHour => {
         const h = hour('2026-12-07T03:00');
         return { ...h, snow, hd: { ...h.hd, precip: hd }, globals: { ...h.globals, precip: globalsHi === null ? null : { lo: 0, hi: globalsHi } } };
