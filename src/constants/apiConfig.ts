@@ -21,7 +21,12 @@ export const API_FORECAST_DAYS = "8"; // Dies de previsió
 // 'ecmwf_aifs025_single' és el model d'IA de l'ECMWF (AIFS) — verificat en viu que
 // és l'ID correcte; 'ecmwf_aifs025' (sense '_single') existeix però retorna sempre
 // hores nul·les, el mateix parany silenciós que amb l'antic 'ecmwf_ifs04'.
-export const API_MODELS_LIST = "best_match,ecmwf_ifs025,ecmwf_aifs025_single,gfs_seamless,icon_seamless"; // Models base
+// 'gfs_global' i no 'gfs_seamless': als EUA, el seamless és l'HRRR (el model regional de l'app) fins on arriba, i el GFS de
+// la comparació era el mateix model que la línia principal (en viu el 07/12/2026, a Nova York i Denver, 44 de 47 hores
+// idèntiques en temperatura, vent i ratxa; arxiu de passades anteriors de 2026, el 100 % a KJFK i KDEN). Fora del domini
+// de l'HRRR tots dos són idèntics en totes les variables de l'app (Barcelona i Sevilla, 07/12/2026). 'ncep_gfs025' torna
+// totes les hores nul·les; 'ncep_gfs013' és un àlies de 'gfs_global'.
+export const API_MODELS_LIST = "best_match,ecmwf_ifs025,ecmwf_aifs025_single,gfs_global,icon_seamless"; // Models base
 
 // --- CONFIGURACIÓ DE VARIABLES METEOROLÒGIQUES ---
 // MILLORA DE SEGURETAT: Afegim 'as const' per fer les llistes de lectura exclusiva (Read-Only).
