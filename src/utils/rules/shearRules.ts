@@ -27,6 +27,8 @@ export const classifyShear = (kmh: number): ShearClass =>
 
 // Ordre de preferència. Els dos vents surten sempre del MATEIX model: el de 10 m de la sèrie principal pot ser el del
 // model regional (AROME...), que no publica el de 500 hPa, i barrejar-los donaria un cisallament de dos models.
+// L'ECMWF de comparació és el de 9 km (constants/apiConfig.ts), que no porta el vent a 500 hPa (verificat 12-2026): a
+// la pràctica el cisallament surt del GFS. Es manté el primer per si Open-Meteo l'hi afegeix.
 const MODELS = ['ecmwf', 'gfs', 'icon'] as const;
 
 /** Cisallament (km/h) d'una hora amb el primer model que porti els quatre valors, o null si cap no els porta. */
