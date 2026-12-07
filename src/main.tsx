@@ -12,6 +12,7 @@ import { APP_VERSION } from './utils/appVersion';
 import { createSentryPrivacy } from './utils/telemetryPrivacy';
 import { importMovedData } from './utils/addressMove';
 import { installLastPressedTracking } from './utils/lastPressed';
+import { recordSentryBreadcrumb, recordSentryEvent } from './utils/debugLog';
 
 // Mudança de l'adreça antiga (#migra=…): es desa i es treu de l'adreça abans que Sentry la llegeixi.
 importMovedData();
@@ -45,12 +46,24 @@ Sentry.init({
     sentryPrivacy.integration,
   ],
   // Les molles de pa (navegacions, peticions, consola) es netegen en crear-se: Replay ja rep la versió neta.
-  beforeBreadcrumb: sentryPrivacy.beforeBreadcrumb,
+  // Les d'avís o d'error en surten també, ja netes, cap al registre del panell de depuració (utils/debugLog.ts).
+  beforeBreadcrumb: (breadcrumb) => {
+    const clean = sentryPrivacy.beforeBreadcrumb(breadcrumb);
+    recordSentryBreadcrumb(clean);
+    return clean;
+  },
   // Traces: un 5 % de les càrregues en producció (abans un 20 %). Repeticions: només de les sessions amb un error (abans
   // també un 10 % de totes, que pujaven trossos de gravació tota l'estona i esgotaven el límit d'enviaments).
   tracesSampleRate: import.meta.env.PROD ? 0.05 : 1.0,
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
+});
+
+// Còpia local de cada error o avís que l'app passa a Sentry, per al registre del panell de depuració. No el modifica
+// ni l'atura: el torna tal com ha arribat, i recordSentryEvent no pot llançar.
+Sentry.addEventProcessor((event) => {
+  recordSentryEvent(event);
+  return event;
 });
 
 // Replay s'afegeix un cop el navegador ha respirat (idle) o, com a màxim, als 3s —

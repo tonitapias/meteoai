@@ -61,8 +61,11 @@ export default memo(function DashboardView() {
         flags?.showDebug && weatherData && (
             <DebugPanel
                 weatherData={weatherData}
-                regionalModelLabel={flags?.activeRegionalModel?.label ?? null}
+                selectedRegionalModel={flags?.activeRegionalModel?.label ?? null}
                 error={error}
+                unit={flags?.unit}
+                lang={flags?.lang}
+                aqiAvailable={Boolean(state?.aqiData)}
             />
         )
       }

@@ -121,5 +121,8 @@ const apiWorker = createWorkerAddress(WORKER_PRIMARY_URL, WORKER_FALLBACK_URL, W
 
 export const getWorkerBase = apiWorker.getBase;
 export const fetchWorker = apiWorker.fetch;
+/** L'última adreça triada i l'avís quan canvia: el panell de depuració mostra si s'està fent servir la de reserva. */
+export const currentWorkerBase = apiWorker.currentBase;
+export const onWorkerBaseChange = apiWorker.onChange;
 /** Només per a les proves. */
 export const resetWorkerBase = apiWorker.reset;

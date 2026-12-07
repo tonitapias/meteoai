@@ -27,8 +27,11 @@ export default function WelcomeView({ controller }: WelcomeViewProps) {
        {flags.showDebug && (
           <DebugPanel
               weatherData={state.weatherData}
-              regionalModelLabel={flags.activeRegionalModel?.label ?? null}
+              selectedRegionalModel={flags.activeRegionalModel?.label ?? null}
               error={state.error}
+              unit={flags.unit}
+              lang={flags.lang}
+              aqiAvailable={Boolean(state.aqiData)}
           />
        )}
 
