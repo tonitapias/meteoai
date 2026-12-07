@@ -43,6 +43,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npx vitest run src/test/regional-models-api-contract.test.ts
 
+      # 4c. ELS 4 MODELS GLOBALS DE COMPARACIÓ (ECMWF, GFS, ICON, AIFS: API_MODELS_LIST)
+      # El mateix parany: un identificador retirat respon 200 amb hores buides
+      # ('ecmwf_ifs04', 'ecmwf_aifs025'), i la insígnia de les 6 h, la fiabilitat
+      # i els gràfics de comparació perden un model sense cap error.
+      - name: Run Global Models Contract Test
+        if: ${{ !cancelled() }}
+        run: npx vitest run src/test/global-models-api-contract.test.ts
+
       # 5. EXECUTAR EL TEST DE CONTRACTE DE LES 7 FONTS D'ALERTES OFICIALS
       # Prova cada font OFICIAL directament (no només el worker, que sempre
       # respon 200+[] encara que la font estigui trencada — "fail-open").
