@@ -105,6 +105,8 @@ export interface HdDivergence {
     episodes: HdEpisode[];
     /** Algun episodi surt del marge com a mínim HD_STRONG_FACTOR vegades el llindar. */
     strong: boolean;
+    /** Els globals que són el mateix model regional (globalsCopyingHd): no compten al marge ni surten enlloc. */
+    copies: ChartModelKey[];
 }
 
 const VALUE_OF: Record<HdLane, (p: HourlyChartPoint) => number | null> = {
@@ -179,16 +181,53 @@ const dirOf = (
     return { hd, globals: globalsArc, compared, off: out >= HD_DIR_THRESHOLD ? Math.round(out) : 0 };
 };
 
+type ComparisonInput = Readonly<Partial<Record<ChartModelKey, ReadonlyArray<HourlyChartPoint>>>>;
+
+/**
+ * Un global que és el MATEIX model regional no és una segona opinió: amb ell dins del marge, l'HD no en pot sortir mai. Passa
+ * amb els «seamless» d'Open-Meteo, que a curt termini hi posen el model d'alta resolució del país: `icon_seamless` és ICON-D2
+ * a Alemanya (en viu el 07/12/2026, d'ara fins on arriba el regional, a Berlín i Hamburg l'ICON tenia la temperatura, el
+ * vent i la ratxa d'ICON-D2 en 50-53 de 56 hores). Amb `gfs_seamless` passava el mateix amb l'HRRR als EUA (44 de 47 hores
+ * a Nova York i Denver, i la targeta hi deia que l'HRRR «diu el mateix que els models globals» amb 0 hores fora del marge):
+ * per això l'app ara demana `gfs_global` (constants/apiConfig.ts). Les hores que no coincideixen són les últimes, on el
+ * seamless ja ha passat al model global.
+ *
+ * Es decideix per a tota la finestra i no hora a hora: el model surt del marge, de la llegenda i dels gràfics de «Compara
+ * els models» a totes les hores (si no, la línia del GFS aniria enganxada a la de l'HRRR mentre la franja no la compta). Que
+ * dos models diferents coincideixin en les tres xifres (dècimes de grau i km/h enters) la meitat de les hores no passa.
+ */
+const COPY_LANES = ['temp', 'wind', 'gust'] as const satisfies ReadonlyArray<HdLane>;
+const COPY_MIN_SHARE = 0.5;
+const COPY_MIN_HOURS = 3;
+
+/** Els globals que tenen la temperatura, el vent i la ratxa de l'HD en la meitat o més de les hores de la finestra. */
+export const globalsCopyingHd = (primary: ReadonlyArray<HourlyChartPoint>, comparison: ComparisonInput): ChartModelKey[] =>
+    CHART_MODEL_KEYS.filter(k => {
+        let compared = 0;
+        let same = 0;
+        for (let i = 0; i < primary.length && primary[i].regional; i++) {
+            const g = comparison[k]?.[i];
+            if (!g) continue;
+            const pairs = COPY_LANES.map(lane => [asShown(VALUE_OF[lane](primary[i]), lane), asShown(VALUE_OF[lane](g), lane)]);
+            if (!pairs.every(([a, b]) => isNum(a) && isNum(b))) continue;
+            compared++;
+            if (pairs.every(([a, b]) => a === b)) same++;
+        }
+        return compared >= COPY_MIN_HOURS && same >= COPY_MIN_SHARE * compared;
+    });
+
 /**
  * Les hores comparables: des de la primera de la sèrie (l'hora d'ara) mentre la línia principal vingui del model regional.
  * La sèrie ha d'estar en °C (els llindars hi estan).
  */
 export const buildHdDivergence = (
     primary: ReadonlyArray<HourlyChartPoint>,
-    comparison: Readonly<Partial<Record<ChartModelKey, ReadonlyArray<HourlyChartPoint>>>> | null
+    comparison: ComparisonInput | null
 ): HdDivergence | null => {
     if (!comparison || primary.length === 0 || !primary[0].regional) return null;
 
+    const copies = globalsCopyingHd(primary, comparison);
+    const keys = CHART_MODEL_KEYS.filter(k => !copies.includes(k));
     const hours: HdHour[] = [];
     for (let i = 0; i < primary.length && primary[i].regional; i++) {
         const p = primary[i];
@@ -197,7 +236,7 @@ export const buildHdDivergence = (
         const excess = {} as HdHour['excess'];
         for (const lane of HD_LANES) {
             const value = asShown(VALUE_OF[lane](p), lane);
-            const others = CHART_MODEL_KEYS
+            const others = keys
                 .map(k => comparison[k]?.[i])
                 .map(point => (point ? asShown(VALUE_OF[lane](point), lane) : null))
                 .filter(isNum);
@@ -205,7 +244,7 @@ export const buildHdDivergence = (
             globals[lane] = rangeOf(others);
             excess[lane] = excessOutside(hd[lane], globals[lane], HD_THRESHOLDS[lane]);
         }
-        const globalPoints = CHART_MODEL_KEYS.map(k => comparison[k]?.[i]).filter((g): g is HourlyChartPoint => !!g);
+        const globalPoints = keys.map(k => comparison[k]?.[i]).filter((g): g is HourlyChartPoint => !!g);
         hours.push({
             time: p.time, isDay: p.isDay, dir: dirOf(p, hd.wind, globalPoints), hd, globals, excess, snow: snowShareOf(p.precipType),
         });
@@ -247,16 +286,19 @@ export const buildHdDivergence = (
     }
     episodes.sort((a, b) => b.score - a.score || a.start - b.start);
 
-    return { hours, episodes, strong: episodes.some(isStrongEpisode) };
+    return { hours, episodes, strong: episodes.some(isStrongEpisode), copies };
 };
 
 /** L'episodi és una diferència clara: en algun moment surt del marge HD_STRONG_FACTOR vegades el llindar o més. */
 export const isStrongEpisode = (e: HdEpisode): boolean =>
     Math.abs(e.peakExcess) >= HD_STRONG_FACTOR * HD_THRESHOLDS[e.lane];
 
-/** Els models globals que han arribat a la finestra (un model sense cap dada no surt enlloc). */
+/**
+ * Els models globals que han arribat a la finestra (un model sense cap dada no surt enlloc), sense els que són el mateix
+ * model regional (HdDivergence.copies).
+ */
 export const globalsWithData = (d: HdDivergence, series: HourlyChartSeries): ChartModelKey[] =>
-    CHART_MODEL_KEYS.filter(k => d.hours.some((_, i) => {
+    CHART_MODEL_KEYS.filter(k => !d.copies.includes(k) && d.hours.some((_, i) => {
         const p = series.comparison?.[k]?.[i];
         return !!p && hdLaneValue(p, 'temp') !== null;
     }));

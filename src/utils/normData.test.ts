@@ -10,10 +10,11 @@ import type { WeatherData } from '../types/weather';
 const MODELS = API_MODELS_LIST.split(',');
 const IFS_ID = MODELS.find(m => m.startsWith('ecmwf_') && !m.includes('aifs'));
 const AIFS_ID = MODELS.find(m => m.includes('aifs'));
+const GFS_ID = MODELS.find(m => m.startsWith('gfs_'));
 
 const TIMES = ['2026-12-07T00:00', '2026-12-07T01:00', '2026-12-07T02:00'];
 // Cada model té una temperatura pròpia per poder-lo reconèixer al calaix on acabi.
-const TEMP: Record<string, number> = { best_match: 10, [IFS_ID ?? 'ifs']: 20, [AIFS_ID ?? 'aifs']: 30, gfs_seamless: 40, icon_seamless: 50 };
+const TEMP: Record<string, number> = { best_match: 10, [IFS_ID ?? 'ifs']: 20, [AIFS_ID ?? 'aifs']: 30, [GFS_ID ?? 'gfs']: 40, icon_seamless: 50 };
 
 const raw = (order: string[]): WeatherData => {
     const hourly: Record<string, unknown> = { time: TIMES };
@@ -29,9 +30,10 @@ const raw = (order: string[]): WeatherData => {
 };
 
 describe('normalizeModelData — els models de API_MODELS_LIST', () => {
-    it('la llista porta un ECMWF IFS i AIFS', () => {
+    it('la llista porta un ECMWF IFS, AIFS i un GFS', () => {
         expect(IFS_ID).toBeDefined();
         expect(AIFS_ID).toBeDefined();
+        expect(GFS_ID).toBeDefined();
     });
 
     // L'ordre de les claus el decideix Open-Meteo: es prova amb AIFS abans i després de l'IFS.

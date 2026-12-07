@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { arcOf, arcSpan, buildHdDivergence, excessOutside, hdWindowIndices, hoursInsideCount, outsideArc, HD_MAX_HOURS, HD_THRESHOLDS } from './hdDivergence';
+import {
+    arcOf, arcSpan, buildHdDivergence, excessOutside, globalsCopyingHd, globalsWithData, hdWindowIndices, hoursInsideCount,
+    outsideArc, HD_MAX_HOURS, HD_THRESHOLDS
+} from './hdDivergence';
 import { REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 import type { HourlyChartPoint } from './hourlyChartSeries';
 
@@ -25,7 +28,8 @@ const build = (n: number, over: {
         comparison: {
             ecmwf: model(over.ecmwf, { temp: 9, gusts: 8 }),
             gfs: model(over.gfs, { temp: 11, gusts: 12 }),
-            icon: model(over.icon, { temp: 10, gusts: 10 }),
+            // Amb el vent de l'HD, tindria les seves tres xifres i seria una còpia de l'HD (globalsCopyingHd).
+            icon: model(over.icon, { temp: 10, gusts: 10, wind: 6 }),
             aifs: model(over.aifs, { temp: 10, gusts: null as unknown as number }),
         },
     };
@@ -160,6 +164,50 @@ describe('buildHdDivergence', () => {
         const types = ['snow', 'inversion', 'sleet', 'rain', null, undefined] as const;
         const { primary, comparison } = build(6, { hd: i => ({ temp: 0, precipType: types[i] }) });
         expect(buildHdDivergence(primary, comparison)!.hours.map(h => h.snow)).toEqual([1, 1, 0.5, 0, 0, 0]);
+    });
+});
+
+// Nova York, 07/12/2026: `gfs_seamless` és l'HRRR en 44 de les 47 hores de la finestra (a les 3 últimes ja és el GFS).
+// Amb ell dins del marge, l'HRRR no en podia sortir: «el mateix que els models globals» amb 0 hores fora.
+describe('un global que és el mateix model regional', () => {
+    const hdTemp = (i: number) => 14 + (i % 4);
+    const copy = (n: number, tail: number) => build(n, {
+        hd: i => ({ temp: hdTemp(i), wind: 8, gusts: 20 }),
+        gfs: i => (i < n - tail ? { temp: hdTemp(i), wind: 8, gusts: 20 } : { temp: 11, wind: 9, gusts: 15 }),
+    });
+
+    it("es detecta encara que les últimes hores ja no coincideixin, i no compta al marge", () => {
+        const { primary, comparison } = copy(10, 3);
+        expect(globalsCopyingHd(primary, comparison)).toEqual(['gfs']);
+        const d = buildHdDivergence(primary, comparison)!;
+        expect(d.copies).toEqual(['gfs']);
+        // Sense el GFS, el marge és el dels altres tres (9-10 °C) i l'HRRR, de 14 a 17 °C, en surt.
+        expect(d.hours[0].globals.temp).toEqual({ lo: 9, hi: 10 });
+        expect(d.hours.every(h => h.excess.temp > 0)).toBe(true);
+        expect(d.hours[9].globals.gust).toEqual({ lo: 8, hi: 10 });
+    });
+
+    it('surt també de la llegenda i dels gràfics de «Compara els models»', () => {
+        const { primary, comparison } = copy(10, 3);
+        const d = buildHdDivergence(primary, comparison)!;
+        expect(globalsWithData(d, { primary, comparison })).toEqual(['ecmwf', 'icon', 'aifs']);
+    });
+
+    it('coincidir en menys de la meitat de les hores, o en una magnitud sola, no el fa còpia', () => {
+        const few = build(10, {
+            hd: i => ({ temp: hdTemp(i), wind: 8, gusts: 20 }),
+            gfs: i => (i < 4 ? { temp: hdTemp(i), wind: 8, gusts: 20 } : { temp: 11 }),
+        });
+        expect(globalsCopyingHd(few.primary, few.comparison)).toEqual([]);
+        const tempOnly = build(10, { hd: i => ({ temp: hdTemp(i) }), gfs: i => ({ temp: hdTemp(i) }) });
+        expect(buildHdDivergence(tempOnly.primary, tempOnly.comparison)!.copies).toEqual([]);
+    });
+
+    it('sense ratxa (AIFS) o amb menys de tres hores per comparar, no es decideix res', () => {
+        const noGust = build(6, { hd: () => ({ temp: 10, wind: 5 }), aifs: () => ({ temp: 10, wind: 5 }) });
+        expect(globalsCopyingHd(noGust.primary, noGust.comparison)).not.toContain('aifs');
+        const short = copy(2, 0);
+        expect(globalsCopyingHd(short.primary, short.comparison)).toEqual([]);
     });
 });
 
