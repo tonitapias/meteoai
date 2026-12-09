@@ -36,7 +36,8 @@ vi.mock('mapbox-gl', () => {
     zoom = 7;
     errors: string[] = [];
     loading = new Set<string>();
-    constructor() {
+    constructor(options?: { zoom?: number }) {
+      if (typeof options?.zoom === 'number') this.zoom = options.zoom;
       const g = globalThis as unknown as { __radarTestMaps: FakeMap[] };
       (g.__radarTestMaps ||= []).push(this);
     }
@@ -322,13 +323,30 @@ describe('RadarMap', () => {
     expect(map.flights).toEqual([{ zoom: 12, pitch: 60, speed: 1.2, curve: 1.42, essential: true }]);
   });
 
-  it('en obrir recupera les capes desades: HD amb el satèl·lit del lloc, sense moure la càmera, i el número al botó', async () => {
+  it("les masses d'aire d'alçada s'allunyen fins a z5 si es mirava més a prop, i no es mouen de més lluny", async () => {
+    const map = await mountRadar();
+    expect(map.zoom).toBe(7);
+    map.flights.length = 0;
+
+    await press('radio', "Masses d'aire");
+    expect(map.flights).toEqual([{ zoom: 5, pitch: 0, speed: 1.4, essential: true }]);
+
+    await press('radio', 'Cap');
+    map.zoom = 4;
+    map.flights.length = 0;
+    await press('radio', "Masses d'aire");
+    expect(map.flights).toEqual([]);
+  });
+
+  it('en obrir recupera les capes desades: HD amb el satèl·lit del lloc, a z5 sense volar, i el número al botó', async () => {
     window.localStorage.setItem('meteoai_radar_layers', JSON.stringify({
       base: 'dark', clouds: 'hd', hdColour: false, precip: true, lightning: false, night: true, labels: true, nasaFires: false, nasaReal: false
     }));
     const map = await mountRadar();
     await act(async () => { await sleep(30); });
 
+    // Neix a z5: a z7 la imatge HD (~3 km) es veuria ampliada i borrosa.
+    expect(map.zoom).toBe(5);
     expect(layer(map, 'base-layer-dark')?.layout.visibility).toBe('visible');
     expect(layer(map, 'base-layer-sat_optic')?.layout.visibility).toBe('none');
     expect(layer(map, 'layer-labels')?.layout.visibility).toBe('visible');

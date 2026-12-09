@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeAirmassSlot, airmassSourceForPoint, AirmassLatestSchema, HD_VARIANTS, computeMeteosatSlot, computeGibsSlot, computeLightningSlots, computeAmericasLightningSlots, GibsTimelineSchema, HdTimelineSchema, HD_BOUNDS, LightningLatestSchema, getNasaFiresWmsUrl, hdAgencyForPoint, getCloudSource } from './radarPhysics';
+import { computeAirmassSlot, airmassSourceForPoint, AirmassLatestSchema, HD_VARIANTS, computeMeteosatSlot, computeGibsSlot, computeLightningSlots, computeAmericasLightningSlots, GibsTimelineSchema, HdTimelineSchema, HD_BOUNDS, LightningLatestSchema, getNasaFiresWmsUrl, hdAgencyForPoint, getCloudSource, radarOpeningZoom } from './radarPhysics';
 
 // Franges de la capa HD: Meteosat amb hores pròpies (MTG cada 10 min, MSG de
 // reserva cada 15) i GOES/Himawari amb les franges de GIBS (cada 10 min).
@@ -198,6 +198,17 @@ describe('getCloudSource', () => {
     expect(getCloudSource({ ...base, hdMeteosat: true })).toBe('meteosat');
     expect(getCloudSource({ ...base, hdHimawari: true })).toBe('himawari');
     expect(getCloudSource({ ...base, airmass: true })).toBe('airmass');
+  });
+
+  it("el radar s'obre a z7, i a z5 amb un satèl·lit HD o les masses d'aire d'alçada", () => {
+    expect(radarOpeningZoom(base)).toBe(7);
+    expect(radarOpeningZoom({ ...base, satIR: true, nasaReal: true })).toBe(7);
+    expect(radarOpeningZoom({ ...base, hdMeteosat: true })).toBe(5);
+    expect(radarOpeningZoom({ ...base, hdGoes: true, hdColour: true })).toBe(5);
+    expect(radarOpeningZoom({ ...base, hdHimawari: true })).toBe(5);
+    expect(radarOpeningZoom({ ...base, airmass: true })).toBe(5);
+    // La temperatura en superfície es veu bé de prop.
+    expect(radarOpeningZoom({ ...base, airmass: true, airmassSurface: true })).toBe(7);
   });
 });
 

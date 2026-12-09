@@ -161,6 +161,24 @@ export const getCloudSource = (o: Overlays): CloudSource =>
         : o.satIR ? 'global'
           : 'none';
 
+// --- ZOOM DE LES CAPES ---
+// El radar s'obre a z7 sobre el lloc, el zoom de la pluja. Els satèl·lits HD i
+// les masses d'aire d'alçada fan uns 3 km per píxel, que és z5 amb tessel·les
+// de 512 px: a z7 la imatge s'amplia 4 vegades i es veu borrosa (HD) o a blocs
+// (Masses d'aire). Amb una d'aquestes capes, el mapa s'obre a z5, i en
+// activar-ne una s'allunya fins aquí si mirava més a prop (useCameraFlight).
+// La resta (IR global, foto NASA, llamps, temperatura en superfície) es veu bé
+// a z7.
+export const RADAR_OPENING_ZOOM = 7;
+export const COARSE_CLOUDS_MAX_ZOOM = 5;
+
+export const hasCoarseClouds = (o: Overlays): boolean => {
+  const source = getCloudSource(o);
+  return source === 'airmass' ? !o.airmassSurface : source === 'meteosat' || source === 'goes' || source === 'himawari';
+};
+
+export const radarOpeningZoom = (o: Overlays): number =>
+  hasCoarseClouds(o) ? COARSE_CLOUDS_MAX_ZOOM : RADAR_OPENING_ZOOM;
 
 // Longitud dels satèl·lits geostacionaris de cada font HD (GOES: East i West).
 const HD_SUBPOINT_LONS: Record<HdAgency, number[]> = {
