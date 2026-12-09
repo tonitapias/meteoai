@@ -34,6 +34,10 @@ export const fr = {
   cloudsAirmass: "Masses d'air",
   cloudsAirmassDesc: "Air froid, sec ou chaud en altitude (Airmass), une image toutes les 15 minutes",
   cloudsAirmassDescGlobal: "Air froid, sec ou chaud en altitude (Airmass), une image toutes les 3 heures",
+  cloudsAirmassSurfaceDesc: "Température à 2 m selon le modèle, heure par heure",
+  airmassLevelLabel: "Niveau des masses d'air",
+  airmassLevelUpper: "En altitude",
+  airmassLevelSurface: "En surface",
   hdSatelliteLabel: "Satellite HD",
   hdRegionMeteosat: "Europe et Afrique",
   hdRegionGoes: "Amériques",
@@ -67,6 +71,11 @@ export const fr = {
   legendAirmassDry: "Air sec d'altitude",
   legendAirmassWarm: "Air chaud",
   legendAirmassHint: "Le rouge marque le courant-jet et le cœur des gouttes froides",
+  legendSurfaceTemp: "Température à 2 m",
+  legendSurfaceTempLoading: "chargement…",
+  legendSurfaceTempError: "indisponible",
+  legendSurfaceTempHint: "Prévision du modèle pour cette heure, pas une mesure",
+  surfaceTempAttribution: "Température : Open-Meteo (CC BY 4.0)",
 
   // --- Controls del reproductor ---
   btnPlay: "Lecture",

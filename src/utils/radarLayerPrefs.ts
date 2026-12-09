@@ -28,7 +28,8 @@ export const DEFAULT_OVERLAYS: Overlays = {
   terrain3D: false,
   lightning: true,
   hdColour: false,
-  airmass: false
+  airmass: false,
+  airmassSurface: false
 };
 
 type SavedBase = Exclude<BaseLayerType, 'black_marble'>;
@@ -38,6 +39,8 @@ interface SavedRadarLayers {
   base: SavedBase;
   clouds: CloudChoice;
   hdColour: boolean;
+  // Masses d'aire «En superfície» (temperatura a 2 m) en lloc d'«En alçada».
+  airmassSurface: boolean;
   precip: boolean;
   lightning: boolean;
   night: boolean;
@@ -48,7 +51,7 @@ interface SavedRadarLayers {
 
 const SAVED_BASES: readonly SavedBase[] = ['dark', 'light', 'relief', 'sat_optic'];
 const CLOUD_CHOICES: readonly CloudChoice[] = ['none', 'global', 'hd', 'airmass'];
-const FLAGS = ['hdColour', 'precip', 'lightning', 'night', 'labels', 'nasaFires', 'nasaReal'] as const;
+const FLAGS = ['hdColour', 'airmassSurface', 'precip', 'lightning', 'night', 'labels', 'nasaFires', 'nasaReal'] as const;
 
 const readSaved = (): Partial<SavedRadarLayers> => {
   const raw = readStorage(RADAR_LAYERS_KEY);
@@ -97,6 +100,7 @@ export function saveRadarLayers(base: BaseLayerType, overlays: Overlays): void {
     base: base === 'black_marble' ? (readSaved().base ?? 'sat_optic') : base,
     clouds: source === 'none' || source === 'global' || source === 'airmass' ? source : 'hd',
     hdColour: overlays.hdColour,
+    airmassSurface: overlays.airmassSurface,
     precip: overlays.precip,
     lightning: overlays.lightning,
     night: overlays.night,

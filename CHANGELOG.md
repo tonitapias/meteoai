@@ -1,8 +1,26 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.77.0...v3.78.0](https://github.com/tonitapias/meteoai/compare/v3.77.0...v3.78.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.78.0...v3.79.0](https://github.com/tonitapias/meteoai/compare/v3.78.0...v3.79.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🌡️ Novetats de la v3.79.0: la temperatura en superfície, al radar
+
+- **Les Masses d'aire, també en superfície.** Dins de les Masses d'aire del radar hi ha un selector nou, **En alçada | En superfície**. En alçada és l'Airmass de sempre; en superfície, la temperatura a 2 m que dona el model per a cada hora, amb la paleta de temperatura de la resta de l'app: on fa fred i on fa calor, on topen l'aire fred i el càlid i, a muntanya, on es baixa de 0 °C. S'anima amb el radar (cada fotograma mostra l'hora del model més propera) i porta per sobre les línies de la costa i les fronteres, com l'Airmass.
+- **El model d'alta resolució del lloc, on n'hi ha.** Va per sobre i l'ECMWF omple la resta: el de 9 km de prop i el de 0,25° amb vistes més amples. La llegenda diu el model i l'hora que es veuen, i que és una previsió, no una mesura. A Alemanya es veu l'ECMWF: ICON-D2 es publica en una graella que encara no es pot llegir.
+- **La pluja, en blanc i rosa a sobre de la temperatura.** Amb la paleta del radar, la pluja feble i moderada (cian, blava i verda) es confonia amb els colors de 0 a 15 °C. Amb la temperatura a sota, la pluja és un vel blanc, més opac com més plou, i rosa i fúcsia als nuclis forts; a través de la pluja feble es continua veient la temperatura. La llegenda ho mostra així. RainViewer, quan fa de reserva, manté la seva paleta.
+- **Només el que es veu.** Es llegeix només la zona de la vista: uns 200–850 KB per hora. La biblioteca d'Open-Meteo que llegeix els fitxers (uns 250 KB comprimits) es baixa el primer cop que actives la capa; és de llicència GPL 2.0, i el text de la llicència i on trobar-ne el codi font són a `third-party-licenses.txt`, a la web.
+- **El radar ja no s'obre pixelat amb el satèl·lit HD.** S'obria sempre al zoom 7, el de la pluja, i només s'allunyava en activar l'HD: si l'HD ja era desat, en tornar a obrir el radar la imatge del satèl·lit (uns 3 km per píxel) es veia ampliada quatre vegades i borrosa. Ara el radar s'obre al zoom 5 amb el satèl·lit HD o les Masses d'aire en alçada, i al 7 amb la resta. Les Masses d'aire en alçada, que de prop es veien a blocs, també s'allunyen fins al zoom 5 en activar-les.
+- Les capes desades recorden si les Masses d'aire eren en alçada o en superfície. Als quatre idiomes.
+
+## 🛠️ Millores publicades entre la v3.78.0 i la v3.79.0
+
+- **Àustria torna a tenir la previsió d'alta resolució.** GeoSphere va retirar AROME Austria el 4 de novembre i, des d'aleshores, Àustria (i, pel rectangle de la zona, Munic i Bratislava) anava només amb els models globals. Ara hi va el seu substitut, C-LAEF AlpeAdria, d'1 km.
+- **A l'Alentejo la previsió ja no perd la meitat dels dies de pluja.** Prop de la vora oest del seu domini, per on entren els fronts atlàntics, AROME HD fa molt menys pluja de la real: a Beja, amb els pluviòmetres oficials d'un any, trobava 25 dels 78 dies de pluja (el model global, 57). Al sud de 40° N, AROME HD arriba ara fins al meridià 7° O: Évora, Beja, Elvas, Olivença, Portalegre i Castelo Branco passen al model global; Badajoz, Mérida i Càceres el mantenen.
+- **L'ECMWF dels gràfics i de l'acord entre models és el de 9 km**, no el de 25 km. Contra els METAR de 18 aeroports d'un any, s'equivoca menys en la temperatura: 1,31 °C de mitjana a cada hora, contra 1,41, i també menys en la màxima i la mínima.
+- **L'alta resolució ja no diu «Neu» on la cota és molt amunt.** A «Què hi veu l'alta resolució» i als seus detalls, la fila de la precipitació passava a «Neu» en cm només perquè un model donava 2 °C o menys la majoria de les hores: sortia a Sant Feliu Sasserra (613 m) amb nits d'1–2 °C i la isoterma de 0 °C entre 2.300 i 3.000 m. Ara cada hora es diu pluja o neu amb la regla de la resta de l'app (la temperatura, la isoterma i l'altitud).
+- **Als EUA, el GFS de la comparació és el GFS de debò.** Els dos primers dies era l'HRRR, el mateix model d'alta resolució de la previsió: «Què hi veu l'alta resolució» hi deia sempre que l'HRRR diu el mateix que els models globals, la línia del GFS no sortia al gràfic de les 24 hores i la insígnia de les 6 hores comptava una coincidència que no era real.
+- **A Alemanya, l'alta resolució ja no es compara amb ella mateixa.** A la zona d'ICON-D2 (Berlín, Hamburg...), l'ICON dels models globals és ICON-D2 mateix els dos primers dies. Ara un model global que repeteix les xifres del model regional no compta al marge ni surt a «Compara els models».
 
 ## 🎛️ Novetats de la v3.78.0: la barra de pestanyes, a la vista
 

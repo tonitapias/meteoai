@@ -236,8 +236,11 @@ export function RadarLayerMenu({
     none: t('cloudsNoneDesc', 'Sense imatge de satèl·lit'),
     global: t('cloudsGlobalDesc', 'Tot el món en infraroig, una imatge cada hora'),
     hd: t('cloudsHdDesc', 'Més nitidesa, una imatge cada 10 minuts'),
-    // MSG (Europa i Àfrica) cada 15 min; el mosaic de la resta del món, cada 3 h.
-    airmass: homeAirmassSource === 'msg'
+    // «En superfície»: temperatura a 2 m del model. «En alçada» (Airmass): MSG
+    // (Europa i Àfrica) cada 15 min; el mosaic de la resta del món, cada 3 h.
+    airmass: overlays.airmassSurface
+      ? t('cloudsAirmassSurfaceDesc', 'Temperatura a 2 m segons el model, hora a hora')
+      : homeAirmassSource === 'msg'
       ? t('cloudsAirmassDesc', 'Aire fred, sec o càlid en alçada (Airmass), una imatge cada 15 minuts')
       : t('cloudsAirmassDescGlobal', 'Aire fred, sec o càlid en alçada (Airmass), una imatge cada 3 hores')
   }[cloudOption];
@@ -400,6 +403,28 @@ export function RadarLayerMenu({
                 })}
               </div>
               <p className="mt-1.5 px-0.5 text-[11px] leading-snug text-slate-400">{cloudDesc}</p>
+
+              {/* Masses d'aire: en alçada (Airmass) o en superfície (temperatura a 2 m). */}
+              {cloudOption === 'airmass' && (
+                <div role="radiogroup" aria-label={t('airmassLevelLabel', "Nivell de les masses d'aire")} className="mt-2 grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+                  {([false, true] as const).map((surface) => {
+                    const selected = overlays.airmassSurface === surface;
+                    return (
+                      <button
+                        key={surface ? 'surface' : 'upper'}
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => { if (!selected) toggleOverlay('airmassSurface'); }}
+                        className={`h-8 sm:h-7 rounded-lg border text-xs font-semibold transition-colors ${FOCUS} ${
+                          selected ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-50' : 'border-transparent text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        {surface ? t('airmassLevelSurface', 'En superfície') : t('airmassLevelUpper', 'En alçada')}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {isHd && (
                 <div className="mt-2 space-y-1.5">

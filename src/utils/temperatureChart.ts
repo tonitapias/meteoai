@@ -8,7 +8,7 @@ import { niceTicks } from './chartTicks';
 import type { TemperaturePoint } from './temperatureDetail';
 
 /** Centre de cada banda de la paleta (vegeu BANDS a temperatureColors.ts): el degradat hi passa pel color net. */
-const BAND_CENTERS = [-10, 0, 8.5, 16, 23, 29, 36] as const;
+export const BAND_CENTERS = [-10, 0, 8.5, 16, 23, 29, 36] as const;
 
 /** Per sota d'aquí (°C), el valor més baix de la finestra és prou a prop de 0 °C per dibuixar-ne la isoterma. */
 export const FREEZING_LINE_NEAR_C = 2;

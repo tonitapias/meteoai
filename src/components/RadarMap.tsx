@@ -37,6 +37,7 @@ import { useCameraFlight } from '../hooks/radar/useCameraFlight';
 import { useRadarAnimation } from '../hooks/radar/useRadarAnimation';
 import { useMapLifecycle } from '../hooks/radar/useMapLifecycle';
 import { useAirmassTimeline, useAmericasLightningTimeline, useGibsTimeline, useHdTimeline, useLightningTimeline } from '../hooks/radar/useHdTimeline';
+import { useSurfaceTemperature } from '../hooks/radar/useSurfaceTemperature';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || '';
 
@@ -71,7 +72,6 @@ export default function RadarMap({ lat, lon, isActive, showLayerMenu, setShowLay
 
   // Una sola font de radar: LibreWXR, o RainViewer si LibreWXR no respon o hi és encallat (useRadarSources).
   const { loading, error, mapData: radarData, fetchRadarData } = useRadarSources(lat, lon);
-  const radarPalette = radarData && /rainviewer\.com/i.test(radarData.host) ? 'rainviewer' : 'nexrad';
 
   const BASE_LAYERS: Record<BaseLayerType, BaseLayerConfig> = useMemo(() => ({
     dark: { name: t('baseDark', 'Fosc'), url: `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/256/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`, attribution: '&copy; Mapbox' },
@@ -215,6 +215,22 @@ export default function RadarMap({ lat, lon, isActive, showLayerMenu, setShowLay
     setAirmassTime(target ? formatTime(target.slot) : null);
   }, [overlays.airmass, currentFrameTimestamp, airmassTimelineVersion, homeAirmassSource, airmassTimelineRef, formatTime]);
 
+  // Masses d'aire en superfície: temperatura a 2 m del model, a l'hora del fotograma que es veu.
+  const showSurfaceTemp = overlays.airmass && overlays.airmassSurface;
+  // Amb la temperatura en superfície, el radar de LibreWXR es pinta amb la rampa de sobre la temperatura
+  // (useRadarAnimation); RainViewer no la pot servir i hi continua amb la seva paleta.
+  const radarPalette = radarData && /rainviewer\.com/i.test(radarData.host) ? 'rainviewer'
+    : showSurfaceTemp ? 'overTemperature' : 'nexrad';
+  const surfaceTemp = useSurfaceTemperature({
+    mapRef,
+    styleReadyRef,
+    webglKey,
+    enabled: showSurfaceTemp,
+    lat,
+    lon,
+    frameTimestamp: currentFrameTimestamp
+  });
+
   // --- CONNECTORS FILLS (PONT ENTRE HOOKS) ---
 
   // 0. Mapa nou (pèrdua de context WebGL): les capes del mapa destruït ja no
@@ -336,6 +352,15 @@ export default function RadarMap({ lat, lon, isActive, showLayerMenu, setShowLay
             >
               NOAA nowCOAST · NLDN/GLD360
             </a>
+            {/* Masses d'aire en superfície: camps dels models d'Open-Meteo (CC BY 4.0). */}
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-lg bg-black/30 backdrop-blur-md border border-white/10 text-[10px] font-mono leading-none text-slate-400 hover:text-cyan-300 hover:border-white/20 transition-colors pointer-events-auto animate-in fade-in slide-in-from-bottom-1 duration-200"
+            >
+              {t('surfaceTempAttribution', 'Temperatura: Open-Meteo (CC BY 4.0)')}
+            </a>
           </>
         )}
         {/* Llegenda plegable: pluja i neu (amb la capa de precipitació), llamps i Airmass. */}
@@ -343,8 +368,12 @@ export default function RadarMap({ lat, lon, isActive, showLayerMenu, setShowLay
           showPrecip={overlays.precip}
           showLightning={overlays.lightning}
           palette={radarPalette}
-          showAirmass={overlays.airmass}
+          showAirmass={overlays.airmass && !overlays.airmassSurface}
           airmassTime={airmassTime}
+          showSurfaceTemp={showSurfaceTemp}
+          surfaceTempModel={surfaceTemp.label}
+          surfaceTempTime={surfaceTemp.validSec !== null ? formatTime(surfaceTemp.validSec) : null}
+          surfaceTempState={surfaceTemp.state}
         />
         <button
           onClick={() => setShowAttribution(v => !v)}

@@ -9,7 +9,7 @@
   "author": "Toni Tapias",
   "private": true,
   "license": "MIT",
-  "version": "3.78.0",
+  "version": "3.79.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,6 +20,7 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@openmeteo/weather-map-layer": "^0.3.3",
     "@sentry/react": "^10.36.0",
     "esbuild": "^0.25.12",
     "i18next": "^26.3.6",

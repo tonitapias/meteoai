@@ -1,6 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, CloudRain, Snowflake, Zap } from 'lucide-react';
+import { ChevronDown, ChevronUp, CloudRain, Snowflake, Thermometer, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { RAIN_OVER_TEMP_LEGEND_COLORS, SURFACE_TEMP_LEGEND_TICKS, surfaceTempLegendGradient } from '../../utils/surfaceTemperature';
+
+// Masses d'aire en superfície: la paleta absoluta de temperatures de l'app, contínua (utils/surfaceTemperature.ts).
+const SURFACE_TEMP_GRADIENT = surfaceTempLegendGradient();
 
 // Llegenda del radar en un sol botó plegable (a baix a l'esquerra): la
 // precipitació (pluja o neu) i els llamps a la mateixa escala de "menys" a
@@ -21,6 +25,8 @@ const RAIN_LEGEND_COLORS = [
 // fa cas de l'esquema i pinta sempre la seva paleta "Universal Blue": els
 // mateixos passos de 5 a 65 dBZ de la seva taula (comprovats sobre tessel·les
 // reals el 2026-11-12: la plugim beix de 10 dBZ i els blaus de 15 i 24 dBZ).
+// Amb la temperatura en superfície, la pluja de LibreWXR va amb la rampa de
+// sobre la temperatura (RAIN_OVER_TEMP_LEGEND_COLORS, utils/surfaceTemperature.ts).
 const RAINVIEWER_LEGEND_COLORS = [
   '#928871', '#cec087', '#88ddee', '#00a3e0', '#0077aa', '#005588', '#ffee00',
   '#ffaa00', '#ff4400', '#c10000', '#ffaaff', '#ff77ff', '#ffffff'
@@ -68,21 +74,31 @@ interface RadarLegendProps {
   showPrecip: boolean;
   showLightning: boolean;
   /** Paleta de la font de radar que dibuixa el mapa. */
-  palette?: 'nexrad' | 'rainviewer';
+  palette?: 'nexrad' | 'rainviewer' | 'overTemperature';
   /** Aire fred en alçada (Airmass) actiu. */
   showAirmass?: boolean;
   /** Hora de la imatge d'Airmass que es veu (el mosaic global surt cada 3 h). */
   airmassTime?: string | null;
+  /** Masses d'aire en superfície (temperatura a 2 m) actives. */
+  showSurfaceTemp?: boolean;
+  /** Model i hora de la temperatura que es veu; null mentre carrega. */
+  surfaceTempModel?: string | null;
+  surfaceTempTime?: string | null;
+  surfaceTempState?: 'off' | 'loading' | 'ready' | 'error';
 }
 
-export function RadarLegend({ showPrecip, showLightning, palette = 'nexrad', showAirmass = false, airmassTime = null }: RadarLegendProps) {
+export function RadarLegend({
+  showPrecip, showLightning, palette = 'nexrad', showAirmass = false, airmassTime = null,
+  showSurfaceTemp = false, surfaceTempModel = null, surfaceTempTime = null, surfaceTempState = 'off'
+}: RadarLegendProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const cardId = useId();
 
-  if (!showPrecip && !showLightning && !showAirmass) return null;
+  if (!showPrecip && !showLightning && !showAirmass && !showSurfaceTemp) return null;
   const showScale = showPrecip || showLightning;
-  const rainColors = palette === 'rainviewer' ? RAINVIEWER_LEGEND_COLORS : RAIN_LEGEND_COLORS;
+  const rainColors = palette === 'rainviewer' ? RAINVIEWER_LEGEND_COLORS
+    : palette === 'overTemperature' ? RAIN_OVER_TEMP_LEGEND_COLORS : RAIN_LEGEND_COLORS;
 
   const toggle = () => setOpen((o) => !o);
 
@@ -96,7 +112,7 @@ export function RadarLegend({ showPrecip, showLightning, palette = 'nexrad', sho
       >
         {showPrecip
           ? <Steps colors={rainColors.slice(1, 10)} className="w-8" />
-          : <span aria-hidden="true" className="w-8 h-1.5 rounded-sm" style={{ background: showLightning ? LIGHTNING_GRADIENT : AIRMASS_GRADIENT }} />}
+          : <span aria-hidden="true" className="w-8 h-1.5 rounded-sm" style={{ background: showLightning ? LIGHTNING_GRADIENT : showSurfaceTemp ? SURFACE_TEMP_GRADIENT : AIRMASS_GRADIENT }} />}
         {t('legendTitle', 'Llegenda')}
         <ChevronUp className="w-3 h-3" aria-hidden="true" />
       </button>
@@ -159,6 +175,28 @@ export function RadarLegend({ showPrecip, showLightning, palette = 'nexrad', sho
               ressegueix el jet i omple el centre de les DANA. */}
           <p className="mt-1.5 max-w-[14rem] whitespace-normal leading-snug text-slate-400">
             {t('legendAirmassHint', 'El vermell marca el corrent en jet i el nucli de les DANA')}
+          </p>
+        </div>
+      )}
+      {showSurfaceTemp && (
+        <div data-testid="surface-temp-legend" className={showScale ? 'mt-2 pt-1.5 border-t border-white/10' : ''}>
+          <span className="flex items-center gap-1 whitespace-nowrap text-slate-200">
+            <Thermometer className="w-3 h-3 text-amber-300 shrink-0" aria-hidden="true" />
+            {t('legendSurfaceTemp', 'Temperatura a 2 m')}
+            {surfaceTempState === 'error'
+              ? <span className="text-slate-400">· {t('legendSurfaceTempError', 'no disponible')}</span>
+              : surfaceTempModel && surfaceTempTime
+                ? <span className="text-slate-400">· {surfaceTempModel} · {surfaceTempTime}</span>
+                : <span className="text-slate-400">· {t('legendSurfaceTempLoading', 'carregant…')}</span>}
+          </span>
+          <span aria-hidden="true" className="mt-1.5 block w-[150px] h-1.5 rounded-sm" style={{ background: SURFACE_TEMP_GRADIENT }} />
+          <span aria-hidden="true" className="mt-1 flex justify-between w-[150px] text-slate-400">
+            {SURFACE_TEMP_LEGEND_TICKS.map((c) => <span key={c}>{c}</span>)}
+          </span>
+          {/* És el model sense les correccions de la pestanya Ara: un poble pot no
+              coincidir exactament amb el que diu la previsió. */}
+          <p className="mt-1.5 max-w-[14rem] whitespace-normal leading-snug text-slate-400">
+            {t('legendSurfaceTempHint', 'Previsió del model per a aquesta hora, no una mesura')}
           </p>
         </div>
       )}

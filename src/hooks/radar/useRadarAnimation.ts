@@ -29,6 +29,7 @@ import {
 } from '../../utils/radarPhysics';
 import type { AirmassTimelineState, GibsTimelineState, HdTimelineState, LightningTimelineState } from './useHdTimeline';
 import { RADAR_TILE_OPTIONS, sampleZoomForHost } from '../../utils/radarSampling';
+import { RADAR_SCHEME_DBZ, RADAR_SCHEME_NEXRAD, rainOverTempPaint } from '../../utils/surfaceTemperature';
 import { satProxyBase } from '../../services/satProxyBase';
 
 interface UseRadarAnimationProps {
@@ -59,8 +60,16 @@ const perTrack = <T,>(make: () => T): Record<HdTrack, T> => ({ goes: make(), met
 // L'Airmass és opac i ocupa el lloc dels núvols: amb ell actiu, els satèl·lits
 // HD no es creen ni es mostren.
 const isHdEnabled = (o: Overlays, track: HdTrack): boolean =>
-  track === 'airmass' ? o.airmass
+  // «En superfície» ocupa el lloc de l'Airmass d'alçada (useSurfaceTemperature).
+  track === 'airmass' ? o.airmass && !o.airmassSurface
     : !o.airmass && (track === 'goes' ? o.hdGoes : track === 'meteosat' ? o.hdMeteosat : o.hdHimawari);
+
+// Pluja sobre la temperatura en superfície: tessel·les en grisos (dBZ) pintades
+// amb la rampa de utils/surfaceTemperature.ts. RainViewer, el servidor de
+// reserva, no fa cas de l'esquema: amb ell, la paleta de sempre.
+const isRainOverTemperature = (o: Overlays, host: string): boolean =>
+  o.airmass && o.airmassSurface && host !== '' && !/rainviewer\.com/i.test(host);
+const RAIN_OVER_TEMP_PAINT = rainOverTempPaint() as RasterPaint;
 
 // Capa HD d'un fotograma: la clau porta la variant perquè una franja MSG de
 // :00/:30 no xoqui amb la mateixa hora de MTG (ni l'IR amb el color).
@@ -231,6 +240,9 @@ export function useRadarAnimation({
   // Ordre d'inserció dels timestamps de radar carregats (FIFO per al límit
   // MAX_LIVE_RADAR_FRAMES, vegeu ensureFrameLoaded).
   const radarLoadOrderRef = useRef<number[]>([]);
+  // Si les capes de radar vives són les de la pluja sobre la temperatura
+  // (tessel·les en grisos i una altra pintura): en canviar, es refan totes.
+  const radarOverTempRef = useRef<boolean>(false);
 
   // Ordre d'inserció de les capes HD vives per agència (claus de HdTarget):
   // FIFO per al límit MAX_LIVE_HD_FRAMES_PER_AGENCY i registre de les capes
@@ -450,15 +462,30 @@ export function useRadarAnimation({
 
     const radarFrame = hostRef.current ? framesByTimeRef.current[frameTime] : undefined;
 
+    // Temperatura en superfície activada o desactivada: fora totes les capes de
+    // radar de l'altra manera (les tessel·les són unes altres); aquí mateix i a
+    // les crides següents es tornen a crear com toquen.
+    const overTemp = isRainOverTemperature(overlaysRef.current, hostRef.current);
+    if (overTemp !== radarOverTempRef.current) {
+      radarOverTempRef.current = overTemp;
+      Object.entries(loadedRadarIdsRef.current).forEach(([ts, layerId]) => {
+        safeRemoveLayerAndSource(map, layerId, `rad-src-${ts}`);
+      });
+      loadedRadarIdsRef.current = {};
+      radarLoadOrderRef.current = [];
+      lastTargetIdsRef.current.radar = null;
+    }
+
     if (radarFrame) {
       const radSourceId = `rad-src-${frameTime}`;
       const radLayerId = `rad-layer-${frameTime}`;
+      const scheme = overTemp ? RADAR_SCHEME_DBZ : RADAR_SCHEME_NEXRAD;
 
       if (!loadedRadarIdsRef.current[frameTime] && !map.getSource(radSourceId)) {
         try {
           map.addSource(radSourceId, {
             type: 'raster',
-            tiles: [`${hostRef.current}${radarFrame.path}/512/{z}/{x}/{y}/6/${RADAR_TILE_OPTIONS}.png`],
+            tiles: [`${hostRef.current}${radarFrame.path}/512/{z}/{x}/{y}/${scheme}/${RADAR_TILE_OPTIONS}.png`],
             tileSize: 512,
             // El servidor de RainViewer (si LibreWXR no ha donat dades) no
             // suporta el zoom 8: hi retorna una imatge d'error "Zoom Level
@@ -475,7 +502,8 @@ export function useRadarAnimation({
               'raster-opacity': getRadOpacityExp(initialRadOpacity),
               'raster-opacity-transition': { duration: 0, delay: 0 },
               'raster-fade-duration': 0,
-              'raster-resampling': 'linear'
+              'raster-resampling': 'linear',
+              ...(overTemp ? RAIN_OVER_TEMP_PAINT : {})
             },
           }, Z_LAYERS.PIS_5B_LIGHTNING);
           loadedRadarIdsRef.current[frameTime] = radLayerId;

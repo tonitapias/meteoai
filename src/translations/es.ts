@@ -33,6 +33,10 @@ export const es = {
   cloudsAirmass: "Masas de aire",
   cloudsAirmassDesc: "Aire frío, seco o cálido en altura (Airmass), una imagen cada 15 minutos",
   cloudsAirmassDescGlobal: "Aire frío, seco o cálido en altura (Airmass), una imagen cada 3 horas",
+  cloudsAirmassSurfaceDesc: "Temperatura a 2 m según el modelo, hora a hora",
+  airmassLevelLabel: "Nivel de las masas de aire",
+  airmassLevelUpper: "En altura",
+  airmassLevelSurface: "En superficie",
   hdSatelliteLabel: "Satélite HD",
   hdRegionMeteosat: "Europa y África",
   hdRegionGoes: "América",
@@ -66,6 +70,11 @@ export const es = {
   legendAirmassDry: "Aire seco de altura",
   legendAirmassWarm: "Aire cálido",
   legendAirmassHint: "El rojo marca la corriente en chorro y el núcleo de las DANA",
+  legendSurfaceTemp: "Temperatura a 2 m",
+  legendSurfaceTempLoading: "cargando…",
+  legendSurfaceTempError: "no disponible",
+  legendSurfaceTempHint: "Previsión del modelo para esta hora, no una medida",
+  surfaceTempAttribution: "Temperatura: Open-Meteo (CC BY 4.0)",
 
   // --- Controls del reproductor ---
   btnPlay: "Reproducir",

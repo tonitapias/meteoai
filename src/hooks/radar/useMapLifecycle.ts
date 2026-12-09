@@ -12,7 +12,8 @@ import {
   getNasaFiresOpacityExp,
   NASA_REAL_FULL_OPACITY_ZOOM,
   Z_LAYERS,
-  MAPBOX_COUNTRIES_URL
+  MAPBOX_COUNTRIES_URL,
+  radarOpeningZoom
 } from '../../utils/radarPhysics';
 import {
   MAPBOX_GLYPHS_URL,
@@ -132,7 +133,8 @@ export function useMapLifecycle({
       // `glyphs`: tipografies per a la capa vectorial d'etiquetes (symbol).
       style: { version: 8, glyphs: MAPBOX_GLYPHS_URL, sources: {}, layers: [] },
       center: [lon, lat],
-      zoom: 7,
+      // z7, o z5 si s'obre amb un satèl·lit HD o les masses d'aire d'alçada (radarPhysics.ts).
+      zoom: radarOpeningZoom(overlaysRef.current),
       attributionControl: false,
       // Botons de zoom i d'ubicació, nom del mapa i logo en l'idioma de l'app: sense, en anglès (vegeu mapboxLocale.ts).
       locale: mapboxUiStrings(lang),
