@@ -53,6 +53,10 @@ export interface Overlays {
   // és activa ocupa el lloc dels núvols (IR global o satèl·lit HD), que no es
   // dibuixen.
   airmass: boolean;
+  // Dins de les Masses d'aire, «En superfície»: la temperatura a 2 m del model
+  // (hooks/radar/useSurfaceTemperature.ts) en lloc de l'Airmass d'alçada.
+  // Ocupa el mateix lloc (opaca, amb les línies de costa per sobre).
+  airmassSurface: boolean;
 }
 
 // CORRECCIÓ (revisió Fase 3): es va intentar definir GeoFeatureCollection
@@ -156,6 +160,7 @@ export const getCloudSource = (o: Overlays): CloudSource =>
       : o.hdHimawari ? 'himawari'
         : o.satIR ? 'global'
           : 'none';
+
 
 // Longitud dels satèl·lits geostacionaris de cada font HD (GOES: East i West).
 const HD_SUBPOINT_LONS: Record<HdAgency, number[]> = {

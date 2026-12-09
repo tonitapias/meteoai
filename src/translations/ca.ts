@@ -32,6 +32,10 @@ export const ca = {
   cloudsAirmass: "Masses d'aire",
   cloudsAirmassDesc: "Aire fred, sec o càlid en alçada (Airmass), una imatge cada 15 minuts",
   cloudsAirmassDescGlobal: "Aire fred, sec o càlid en alçada (Airmass), una imatge cada 3 hores",
+  cloudsAirmassSurfaceDesc: "Temperatura a 2 m segons el model, hora a hora",
+  airmassLevelLabel: "Nivell de les masses d'aire",
+  airmassLevelUpper: "En alçada",
+  airmassLevelSurface: "En superfície",
   hdSatelliteLabel: "Satèl·lit HD",
   hdRegionMeteosat: "Europa i Àfrica",
   hdRegionGoes: "Amèrica",
@@ -65,6 +69,11 @@ export const ca = {
   legendAirmassDry: "Aire sec d'alçada",
   legendAirmassWarm: "Aire càlid",
   legendAirmassHint: "El vermell marca el corrent en jet i el nucli de les DANA",
+  legendSurfaceTemp: "Temperatura a 2 m",
+  legendSurfaceTempLoading: "carregant…",
+  legendSurfaceTempError: "no disponible",
+  legendSurfaceTempHint: "Previsió del model per a aquesta hora, no una mesura",
+  surfaceTempAttribution: "Temperatura: Open-Meteo (CC BY 4.0)",
 
   // Controls del reproductor
   btnPlay: "Reproduir",

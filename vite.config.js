@@ -2,6 +2,50 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Biblioteques GPL-2.0 que van dins de la web publicada (la temperatura en superfície del radar). La GPL demana que la
+// còpia distribuïda porti el text de la llicència i digui on és el codi font: third-party-licenses.txt es genera a
+// cada compilació, amb les versions instal·lades (Dependabot les pot canviar).
+const GPL_PACKAGES = [
+  { name: '@openmeteo/weather-map-layer', source: 'https://github.com/open-meteo/weather-map-layer' },
+  { name: '@openmeteo/file-reader', source: 'https://github.com/open-meteo/typescript-omfiles' }
+];
+
+function thirdPartyLicenses() {
+  const nodeModules = (path) => fileURLToPath(new URL(`./node_modules/${path}`, import.meta.url));
+  return {
+    name: 'meteoai-third-party-licenses',
+    apply: 'build',
+    generateBundle() {
+      const packages = GPL_PACKAGES.map(({ name, source }) => {
+        const { version } = JSON.parse(readFileSync(nodeModules(`${name}/package.json`), 'utf8'));
+        return `- ${name} ${version}, d'Open-Meteo. Codi font / source code: ${source}`;
+      });
+      const gpl = readFileSync(nodeModules('@openmeteo/weather-map-layer/LICENSE'), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'third-party-licenses.txt',
+        // Amb la marca UTF-8 (BOM) al davant, el navegador llegeix bé els accents encara que el servidor no digui la
+        // codificació.
+        source: '﻿' + [
+          'MeteoToni AI — llicències de tercers / third-party licenses',
+          '',
+          'El codi de MeteoToni AI és MIT: https://github.com/tonitapias/meteoai',
+          "La capa de temperatura en superfície del radar fa servir aquestes biblioteques, sota la GNU GPL 2.0:",
+          'The radar surface temperature layer uses these libraries, under the GNU GPL v2.0:',
+          '',
+          ...packages,
+          '',
+          '-'.repeat(78),
+          '',
+          gpl
+        ].join('\n')
+      });
+    }
+  };
+}
 
 // meteotoniai.com, a l'arrel. Mentre duri la mudança, deploy.yml també construeix l'adreça antiga
 // (tonitapias.github.io/meteoai) amb BASE_PATH=/meteoai/.
@@ -20,13 +64,23 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom'], //[cite: 3]
           'vendor-utils': ['lucide-react', 'zod'], //[cite: 3]
           'vendor-mapbox': ['mapbox-gl'] // NOU: Aïllament estratègic de la llibreria WebGL
+          // La temperatura en superfície (@openmeteo/weather-map-layer) NO va aquí: un bloc manual s'enduria l'ajudant
+          // de precàrrega de Vite i el bloc principal l'importaria d'entrada. Té el seu bloc per l'import dinàmic de
+          // hooks/radar/openMeteoLayerLib.ts.
         }
       }
     }
   },
 
+  // La capa de temperatura en superfície (@openmeteo/weather-map-layer) troba el seu worker i el lector WebAssembly
+  // amb new URL(..., import.meta.url): si Vite la pre-empaqueta en desenvolupament, aquests camins es trenquen.
+  optimizeDeps: {
+    exclude: ['@openmeteo/weather-map-layer']
+  },
+
   plugins: [
     react(), //[cite: 3]
+    thirdPartyLicenses(),
     VitePWA({
       // 'prompt' (no 'autoUpdate') + workbox.skipWaiting/clientsClaim a false:
       // un SW nou NO pren el control sol — es queda "waiting" fins que
@@ -43,7 +97,19 @@ export default defineConfig({
         clientsClaim: false,
         // Per defecte només js/css/html: s'hi afegeixen les lletres del titular de benvinguda (uns 25 KB) perquè
         // sense connexió la pantalla d'inici es vegi igual.
-        globPatterns: ['**/*.{js,css,html}', '**/fraunces-titular-*.woff2', '**/satisfy-titular-*.woff2']
+        globPatterns: ['**/*.{js,css,html}', '**/fraunces-titular-*.woff2', '**/satisfy-titular-*.woff2'],
+        // La biblioteca de la temperatura en superfície i els seus workers (uns 225 KB) només els baixa qui activa la
+        // capa, i sense connexió no serveixen de res. El WebAssembly (.wasm) ja queda fora de globPatterns.
+        globIgnores: [
+          '**/node_modules/**/*',
+          '**/openMeteoLayerLib-*.js',
+          '**/worker-*.js',
+          '**/om_file_format.web-*.js',
+          '**/leaflet-pbf-worker-*.js'
+        ],
+        // El service worker respon totes les navegacions amb l'app (index.html): l'avís de llicències, que s'enllaça
+        // des del README, s'ha d'obrir com a text.
+        navigateFallbackDenylist: [/\/third-party-licenses\.txt$/]
       },
       devOptions: {
         enabled: true //[cite: 3]

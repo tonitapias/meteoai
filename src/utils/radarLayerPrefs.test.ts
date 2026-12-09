@@ -43,6 +43,12 @@ describe('radarLayerPrefs', () => {
     expect([o.airmass, o.satIR, o.hdMeteosat]).toEqual([true, false, false]);
   });
 
+  it("les Masses d'aire en superfície es recorden", () => {
+    saveRadarLayers('sat_optic', { ...DEFAULT_OVERLAYS, satIR: false, airmass: true, airmassSurface: true });
+    const o = loadRadarLayers(...BCN).overlays;
+    expect([o.airmass, o.airmassSurface]).toEqual([true, true]);
+  });
+
   it('sense núvols es recorda com a "Cap"', () => {
     saveRadarLayers('sat_optic', { ...DEFAULT_OVERLAYS, satIR: false });
     const o = loadRadarLayers(...BCN).overlays;

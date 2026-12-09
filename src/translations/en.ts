@@ -34,6 +34,10 @@ export const en = {
   cloudsAirmass: "Air masses",
   cloudsAirmassDesc: "Cold, dry or warm air aloft (Airmass), one image every 15 minutes",
   cloudsAirmassDescGlobal: "Cold, dry or warm air aloft (Airmass), one image every 3 hours",
+  cloudsAirmassSurfaceDesc: "Model temperature at 2 m, hour by hour",
+  airmassLevelLabel: "Air mass level",
+  airmassLevelUpper: "Aloft",
+  airmassLevelSurface: "At the surface",
   hdSatelliteLabel: "HD satellite",
   hdRegionMeteosat: "Europe and Africa",
   hdRegionGoes: "Americas",
@@ -67,6 +71,11 @@ export const en = {
   legendAirmassDry: "Dry air aloft",
   legendAirmassWarm: "Warm air",
   legendAirmassHint: "Red marks the jet stream and the core of cut-off lows",
+  legendSurfaceTemp: "Temperature at 2 m",
+  legendSurfaceTempLoading: "loading…",
+  legendSurfaceTempError: "unavailable",
+  legendSurfaceTempHint: "Model forecast for this hour, not a measurement",
+  surfaceTempAttribution: "Temperature: Open-Meteo (CC BY 4.0)",
 
   // --- Controls del reproductor ---
   btnPlay: "Play",
