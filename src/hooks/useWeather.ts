@@ -1,5 +1,5 @@
 // src/hooks/useWeather.ts
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import * as Sentry from "@sentry/react"; 
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes'; // [FIX] Import correcte
 import type { AirQualityData } from '../types/weather';
@@ -10,6 +10,7 @@ import { WeatherRepository, type WeatherRepositoryResponse } from '../repositori
 import { SENTRY_TAGS, FETCH_ERROR_TYPES } from '../constants/errorConstants';
 import type { LoadedPlace, PlaceOrigin } from '../utils/placeLink';
 import { classifyLoadError, type LoadErrorKind } from '../utils/loadError';
+import { AQI_PENDING_MAX_MS } from '../constants/apiConfig';
 
 export type WeatherFetchResult = 
     | { success: true }
@@ -56,6 +57,9 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
   // és. Ni una altra ubicació ni un refresc que ja ha portat la seva no es poden veure trepitjats per una de més vella;
   // en canvi, si el refresc falla, la de la previsió que continua a pantalla sí que hi arriba.
   const shownResponseRef = useRef<object | null>(null);
+  // Fins quan el giny de l'aire pot dir «carregant» (vegeu AQI_PENDING_MAX_MS).
+  const aqiWaitTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(aqiWaitTimerRef.current), []);
 
   // El lloc que l'usuari ha demanat i no ha arribat: el botó «Torna-ho a provar» de l'avís el torna a demanar.
   const failedRef = useRef<{ lat: number; lon: number; name: string; country?: string; origin: PlaceOrigin } | null>(null);
@@ -101,13 +105,21 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     const applyResponse = (response: WeatherRepositoryResponse) => {
       const shown = {};
       shownResponseRef.current = shown;
+      window.clearTimeout(aqiWaitTimerRef.current);
       setWeatherData(response.data);
       setAqiData(response.aqi);
       setAqiPending(!!response.aqiLate);
       setLoadedPlace({ lat, lon, name: locationName, country, origin });
       loadedRef.current = { lat, lon, name: locationName, country, origin, at: response.data.offlineSnapshot?.savedAt ?? Date.now() };
+      if (response.aqiLate) {
+        // Com a molt AQI_PENDING_MAX_MS dient «carregant»; després, «N/D» fins que arribi (si arriba).
+        aqiWaitTimerRef.current = window.setTimeout(() => {
+          if (shownResponseRef.current === shown) setAqiPending(false);
+        }, AQI_PENDING_MAX_MS);
+      }
       response.aqiLate?.then((lateAqi) => {
         if (shownResponseRef.current !== shown) return;
+        window.clearTimeout(aqiWaitTimerRef.current);
         setAqiData(lateAqi);
         setAqiPending(false);
       });
@@ -206,6 +218,7 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     failedRef.current = null;
     lastFetchRef.current = null;
     shownResponseRef.current = null;
+    window.clearTimeout(aqiWaitTimerRef.current);
     setWeatherData(null);
     setAqiData(null);
     setAqiPending(false);

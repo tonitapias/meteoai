@@ -6,6 +6,7 @@ import { useWeather } from './useWeather';
 import { WeatherRepository } from '../repositories/WeatherRepository';
 import type { AirQualityData } from '../types/weather';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes'; // [FIX] Import correcte
+import { AQI_PENDING_MAX_MS } from '../constants/apiConfig';
 
 // --- MOCKS ---
 // (La cache no cal: el hook només parla amb WeatherRepository, que es mockeja sencer.)
@@ -732,5 +733,64 @@ describe("useWeather — càrrega fallida: el motiu i tornar-ho a provar", () =>
 
         expect(result.current.error).toBeNull();
         expect(result.current.retryFailedLoad()).toBeNull();
+    });
+});
+
+// --- QUALITAT DE L'AIRE: «CARREGANT» COM A MOLT AQI_PENDING_MAX_MS (vegeu constants/apiConfig.ts) ---
+describe("useWeather — qualitat de l'aire que no acaba d'arribar", () => {
+    const LATE_AQI = { current: { european_aqi: 31 } } as unknown as AirQualityData;
+    const withLateAqi = (name: string, aqiLate: Promise<AirQualityData | null>) =>
+        ({ success: true as const, data: weatherAt(name), aqi: null, aqiLate });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it(`com a molt ${AQI_PENDING_MAX_MS / 1000} s dient «carregant»; si arriba després, s'hi posa igualment`, async () => {
+        const aqi = deferred<AirQualityData | null>();
+        vi.mocked(WeatherRepository.get).mockResolvedValue(withLateAqi('Girona', aqi.promise));
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        expect(result.current.aqiPending).toBe(true);
+
+        act(() => { vi.advanceTimersByTime(AQI_PENDING_MAX_MS - 1); });
+        expect(result.current.aqiPending).toBe(true);
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(result.current.aqiPending).toBe(false);
+        expect(result.current.aqiData).toBeNull();
+
+        await act(async () => { aqi.resolve(LATE_AQI); await aqi.promise; });
+        expect(result.current.aqiData).toBe(LATE_AQI);
+        expect(result.current.aqiPending).toBe(false);
+    });
+
+    it('si arriba abans, el temps d\'espera ja no hi fa res', async () => {
+        const aqi = deferred<AirQualityData | null>();
+        vi.mocked(WeatherRepository.get).mockResolvedValue(withLateAqi('Girona', aqi.promise));
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        await act(async () => { aqi.resolve(LATE_AQI); await aqi.promise; });
+        act(() => { vi.advanceTimersByTime(AQI_PENDING_MAX_MS * 2); });
+        expect(result.current.aqiData).toBe(LATE_AQI);
+        expect(result.current.aqiPending).toBe(false);
+    });
+
+    it("l'espera d'un lloc anterior no treu el «carregant» del lloc nou", async () => {
+        const girona = deferred<AirQualityData | null>();
+        const olot = deferred<AirQualityData | null>();
+        vi.mocked(WeatherRepository.get)
+            .mockResolvedValueOnce(withLateAqi('Girona', girona.promise))
+            .mockResolvedValueOnce(withLateAqi('Olot', olot.promise));
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        act(() => { vi.advanceTimersByTime(AQI_PENDING_MAX_MS - 2000); });
+        await act(async () => { await result.current.fetchWeatherByCoords(42.18, 2.49, 'Olot', 'Espanya'); });
+
+        act(() => { vi.advanceTimersByTime(2000); });
+        expect(result.current.aqiPending).toBe(true);
+        act(() => { vi.advanceTimersByTime(AQI_PENDING_MAX_MS - 2000); });
+        expect(result.current.aqiPending).toBe(false);
     });
 });

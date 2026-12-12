@@ -12,6 +12,10 @@ export const API_FORECAST_TIMEOUT = 25000;
 // Espera abans de cada reintent quan Open-Meteo torna 5xx o la xarxa cau (un 4xx, com el 429 de quota, no es
 // reintenta). Amb 1 s i 2 s, durant una sobrecàrrega (503, Sentry 14-10-2026) els tres intents queien en 3 s.
 export const API_RETRY_DELAYS_MS = [3000, 8000] as const;
+// La qualitat de l'aire que encara no ha arribat quan surt la previsió: el giny diu «carregant» com a molt aquesta
+// estona i després «N/D». Amb el servidor de l'aire lent i tornant 503, els tres intents (9 s cadascun, amb les esperes
+// de dalt) el deixaven ~38 s en «carregant». La petició continua: si arriba més tard, el giny la mostra igualment.
+export const AQI_PENDING_MAX_MS = 10000;
 
 // --- PARÀMETRES GENERALS DE LA PETICIÓ ---
 export const API_FORECAST_DAYS = "8"; // Dies de previsió
