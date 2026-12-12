@@ -24,7 +24,7 @@ export function useAppController() {
 
   const t = TRANSLATIONS[lang] || TRANSLATIONS['ca'];
 
-  // i18next (radar, mapa del vent) en l'idioma triat des de la primera pantalla, no només dins del tauler.
+  // Les cadenes del radar i del mapa del vent (src/i18n.ts) en l'idioma triat des de la primera pantalla.
   useI18nLanguageSync(lang);
 
   // 2. CAPA VISUAL (UI)

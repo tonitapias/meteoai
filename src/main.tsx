@@ -2,7 +2,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import * as Sentry from "@sentry/react";
-import './i18n'; // <--- NOU IMPORT: Inicialització global del motor d'idiomes
 import App from './App';
 import './index.css';
 

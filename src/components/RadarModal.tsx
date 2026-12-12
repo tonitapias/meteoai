@@ -4,7 +4,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useAfterFirstPaint } from '../hooks/useAfterFirstPaint';
 import { afterNextPaint } from '../utils/afterNextPaint';
 import { X, CloudRain, Wind, Radio } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../i18n';
 import RadarMap from './RadarMap';
 import WindMap from './WindMap';
 

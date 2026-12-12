@@ -59,10 +59,9 @@ export function usePreferences() {
   // 2. EFECTES NOMÉS PER GUARDAR (Quan l'usuari canvia alguna cosa)
   useEffect(() => { writeStorage('meteoai_lang', lang); }, [lang]);
 
-  // [FIX] index.html porta `lang="ca"` fix. `lang` (no i18n.language — react-i18next
-  // només es sincronitza amb aquest valor un cop es munta DashboardModals, així que
-  // no és fiable abans d'això) és la font real de l'idioma actiu: TRANSLATIONS[lang]
-  // és qui pinta la interfície gairebé arreu. Sense sincronitzar-ho, un usuari en
+  // [FIX] index.html porta `lang="ca"` fix. `lang` és la font real de l'idioma actiu:
+  // TRANSLATIONS[lang] pinta tota la interfície (el radar també, via src/i18n.ts).
+  // Sense sincronitzar-ho, un usuari en
   // es/en/fr es queda amb l'atribut lang equivocat — afecta la pronunciació dels
   // lectors de pantalla i la traducció automàtica del navegador, que es guien per
   // aquest atribut, no pel que mostra la interfície.

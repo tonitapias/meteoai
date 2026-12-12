@@ -8,6 +8,10 @@ import RadarMap from './RadarMap';
 import { isWorkerReachable } from '../services/workerReachability';
 import { resetSatProxyBase, SAT_PROXY_FALLBACK_URL, SAT_PROXY_PRIMARY_URL } from '../services/satProxyBase';
 import { WORKER_RECHECK_MIN_MS } from '../services/workerBase';
+import { TRANSLATIONS } from '../translations';
+
+// Els textos que veu l'usuari, en català (l'idioma per defecte del radar, src/i18n.ts).
+const CA = TRANSLATIONS.ca;
 
 interface FakeLayer { id: string; paint: Record<string, unknown>; layout: Record<string, unknown> }
 interface FakeMapInstance {
@@ -246,7 +250,7 @@ async function observeFrames(m: FakeMapInstance, done: (seen: Map<number, string
 describe('RadarMap', () => {
   it('l\'animació no fa una sincronització completa del mapa a cada tick', async () => {
     const map = await mountRadar();
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const terrain = map.counters.setTerrain, fog = map.counters.setFog;
     const targets: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -398,7 +402,7 @@ describe('RadarMap', () => {
   it("amb un satèl·lit HD actiu, les capes d'IR global creades durant l'animació neixen visibles (precàrrega)", async () => {
     const map = await mountRadar();
     await hd('Meteosat');
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const before = new Set(ids(map, 'sat-layer-').map((l) => l.id));
     const hidden = new Set<string>();
     for (let i = 0; i < 4; i++) {
@@ -416,19 +420,19 @@ describe('RadarMap', () => {
     const { rerender } = render(<RadarMap {...props} isActive={true} />);
     const map = maps()[maps().length - 1];
     await act(async () => { map.emit('load'); await sleep(30); });
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
-    expect(screen.getByLabelText('btnPause')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
+    expect(screen.getByLabelText(CA.btnPause)).toBeTruthy();
 
     // Radar → vent: l'animació es pausa.
     rerender(<RadarMap {...props} isActive={false} />);
     await act(async () => { await sleep(20); });
-    expect(screen.getByLabelText('btnPlay')).toBeTruthy();
+    expect(screen.getByLabelText(CA.btnPlay)).toBeTruthy();
 
     // Vent → radar: un sol clic ha de tornar a reproduir.
     rerender(<RadarMap {...props} isActive={true} />);
     await act(async () => { await sleep(20); });
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
-    expect(screen.getByLabelText('btnPause')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
+    expect(screen.getByLabelText(CA.btnPause)).toBeTruthy();
     const targets = new Set<string>();
     for (let i = 0; i < 2; i++) {
       await act(async () => { await sleep(650); });
@@ -450,7 +454,7 @@ describe('RadarMap', () => {
     expect([paint['raster-saturation'], paint['raster-contrast'], paint['raster-brightness-min']]).toEqual([-1, 0.47, 0.16]);
 
     // Reproducció: cada fotograma de radar té la seva imatge (LibreWXR en té una cada 20 min).
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const seen = [hdTargets(map).join('+')];
     for (let i = 0; i < 3; i++) {
       await act(async () => { await sleep(650); });
@@ -470,7 +474,7 @@ describe('RadarMap', () => {
     await hd('Meteosat');
     // La franja del fotograma 1 triga a arribar (tessel·la freda d'EUMETSAT).
     map.loading.add(`mtg-${T0 + 600}`);
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
 
     let seen = await observeFrames(map, (f) => f.has(T0 + 600));
     // Fotograma 1: es continua veient la del fotograma 0, i la que espera no s'ha expulsat.
@@ -487,7 +491,7 @@ describe('RadarMap', () => {
   it('si la imatge que es veia tampoc no és a punt (mapa mogut), es mostra la carregada més propera', async () => {
     const map = await mountRadar();
     await hd('Meteosat');
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     expect(hdTargets(map)).toEqual([`hd-meteosat-layer-mtg-${T0}`]);
     // Com després de moure el mapa: la que es veu i la del fotograma 1 encara
     // carreguen; la precarregada del fotograma 2 ja és a punt.
@@ -501,7 +505,7 @@ describe('RadarMap', () => {
     const map = await mountRadar();
     await hd('Meteosat');
     for (let i = 1; i <= 11; i++) map.loading.add(`mtg-${T0 + i * 600}`);
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
 
     const seen = await observeFrames(map, (f) => f.has(T0 + 9 * 600));
     // Fotogrames 1-6 (fins a 60 min): la del fotograma 0. Del 7 (70 min) en
@@ -541,7 +545,7 @@ describe('RadarMap', () => {
     libreWxr = { ...LIBREWXR, satellite: { infrared: [] } };
     const map = await mountRadar();
     // useRadarData desa les dades 5 min a nivell de mòdul: refresc forçat.
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnRefresh')); await sleep(30); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnRefresh)); await sleep(30); });
     await hd('Meteosat');
     expect(ids(map, 'sat-layer-')).toEqual([]);
     expect(hdTargets(map)).toEqual([`hd-meteosat-layer-mtg-${MTG_LATEST}`]);
@@ -578,7 +582,7 @@ describe('RadarMap', () => {
     expect(at(`ltg-layer-${LIGHTNING_LATEST}`)).toBeLessThan(at('layer-labels'));
 
     // Reproduint: el fotograma T es veu amb les franges T − 5 i T, i cada franja surt en un sol fotograma.
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const seen = new Map<number, string>();
     const start = Date.now();
     while (seen.size < 4 && Date.now() - start < 20000) {
@@ -613,7 +617,7 @@ describe('RadarMap', () => {
     expect(order.indexOf(`ltg-layer-am-${AMERICAS_LATEST}`)).toBeGreaterThan(order.indexOf('z-index-lightning'));
     expect(order.indexOf(`ltg-layer-am-${AMERICAS_LATEST}`)).toBeLessThan(order.indexOf('layer-labels'));
 
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const seen = new Map<number, string>();
     const start = Date.now();
     while (seen.size < 5 && Date.now() - start < 20000) {
@@ -643,7 +647,7 @@ describe('RadarMap', () => {
     const tiles = () => [...map.sources.entries()]
       .filter(([id]) => id.startsWith('rad-'))
       .map(([, src]) => src as { tiles: string[]; maxzoom: number });
-    const refresh = async () => { await act(async () => { fireEvent.click(screen.getByLabelText('btnRefresh')); await sleep(30); }); };
+    const refresh = async () => { await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnRefresh)); await sleep(30); }); };
 
     expect(tiles().length).toBeGreaterThan(0);
     expect(tiles().every((s) => s.tiles[0].startsWith('https://api.librewxr.net/') && s.maxzoom === 8)).toBe(true);
@@ -674,7 +678,7 @@ describe('RadarMap', () => {
     libreWxr = { ...LIBREWXR, radar: { past: LIBREWXR.radar.past.slice(1), nowcast: [] } };
     const map = renderRadar();
     await act(async () => { map.emit('load'); await sleep(30); });
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnRefresh')); await sleep(30); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnRefresh)); await sleep(30); });
 
     const radar = [...map.sources.entries()].filter(([id]) => id.startsWith('rad-')).map(([, s]) => (s as { tiles: string[] }).tiles[0]);
     expect(radar.length).toBeGreaterThan(0);
@@ -788,7 +792,7 @@ describe('RadarMap', () => {
   it("el panell d'informació mostra l'atribució obligatòria d'EUMETSAT", async () => {
     await mountRadar();
     expect(screen.queryByText(/EUMETSAT/)).toBeNull();
-    await act(async () => { fireEvent.click(screen.getByLabelText('radarData')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.radarData)); await sleep(20); });
     const link = screen.getByText(/^Contains modified EUMETSAT Meteosat data \d{4}$/);
     expect(link.closest('a')?.getAttribute('href')).toBe('https://www.eumetsat.int/');
     expect(screen.getByText('NASA GIBS · NOAA/NESDIS · GOES (CIRA) · Himawari (JMA)').closest('a')?.getAttribute('href')).toBe('https://nasa-gibs.github.io/gibs-api-docs/');
@@ -815,7 +819,7 @@ describe('RadarMap', () => {
     expect(layer(map, `hd-goes-layer-gibs-${GIBS_IR_LATEST}`)!.paint['raster-saturation']).toBe(0);
 
     // Reproduint: la imatge de cada fotograma; on GIBS té un forat, la de 10 min abans.
-    await act(async () => { fireEvent.click(screen.getByLabelText('btnPlay')); await sleep(20); });
+    await act(async () => { fireEvent.click(screen.getByLabelText(CA.btnPlay)); await sleep(20); });
     const seen = new Map<number, string>();
     const start = Date.now();
     while (seen.size < 6 && Date.now() - start < 15000) {

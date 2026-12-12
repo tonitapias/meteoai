@@ -2,7 +2,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo, Dispatch, SetStateAction } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../i18n';
 import { Info } from 'lucide-react';
 
 // 1. DOMINI FÍSIC EXTRET
@@ -19,7 +19,6 @@ import {
   computeAirmassSlot,
 } from '../utils/radarPhysics';
 import { loadRadarLayers, saveRadarLayers } from '../utils/radarLayerPrefs';
-import type { Language } from '../translations';
 import { getSafeLocale } from '../utils/formatters';
 
 // 2. DOMINI D'ESTAT EXTRET
@@ -65,10 +64,8 @@ interface RadarMapProps {
 }
 
 export default function RadarMap({ lat, lon, isActive, showLayerMenu, setShowLayerMenu }: RadarMapProps) {
-  const { t, i18n } = useTranslation();
-  // DashboardModals (pare d'aquest modal) sincronitza i18next amb l'idioma de
-  // l'app, així que aquí i18n.language és fiable.
-  const lang: Language = (['ca', 'es', 'en', 'fr'] as const).find(l => i18n.language?.startsWith(l)) ?? 'ca';
+  // L'idioma de l'app (usePreferences().lang, vegeu src/i18n.ts).
+  const { t, lang } = useTranslation();
 
   // Una sola font de radar: LibreWXR, o RainViewer si LibreWXR no respon o hi és encallat (useRadarSources).
   const { loading, error, mapData: radarData, fetchRadarData } = useRadarSources(lat, lon);

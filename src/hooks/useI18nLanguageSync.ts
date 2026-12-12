@@ -1,13 +1,11 @@
 // src/hooks/useI18nLanguageSync.ts
-// i18next (radar i mapa del vent) segueix l'idioma triat a l'app: usePreferences().lang és la font de
-// veritat, i18next només en fa de mirall. Abans s'hi posava en muntar-se els modals del tauler: a la benvinguda, l'avís
-// d'actualització sortia en l'idioma del navegador encara que l'usuari n'hagués triat un altre.
+// Les cadenes del radar i del mapa del vent (src/i18n.ts) segueixen l'idioma triat a l'app: usePreferences().lang és la
+// font de veritat i aquí només s'hi copia. Es crida des de useAppController, des de la primera pantalla: abans es feia
+// en muntar-se els modals del tauler i, a la benvinguda, l'avís d'actualització sortia en l'idioma del navegador.
 import { useEffect } from 'react';
-import i18n from '../i18n';
+import { changeLanguage } from '../i18n';
 import type { Language } from '../translations';
 
 export function useI18nLanguageSync(lang: Language): void {
-  useEffect(() => {
-    if (i18n.language !== lang) void i18n.changeLanguage(lang);
-  }, [lang]);
+  useEffect(() => { changeLanguage(lang); }, [lang]);
 }
