@@ -8,7 +8,7 @@
 // Carregat com a chunk propi (lazy) des de TabbedDashboard.tsx. Havia d'anar en un fitxer separat perquè Rollup pugui
 // aïllar-lo de debò — quan compartia fitxer amb MinutelyPreciseChart (importat de manera estàtica des del mateix tauler),
 // la importació dinàmica no tenia cap efecte.
-import { useState, useMemo, useRef, useEffect, memo, type ReactNode } from 'react';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, memo, type ReactNode } from 'react';
 import { Mountain } from 'lucide-react';
 import { TRANSLATIONS, Language } from '../translations';
 import {
@@ -40,6 +40,7 @@ import {
     type ComparisonSeries
 } from '../utils/chartInsights';
 import { dayChangeIndices, formatDayLabel, nightRuns } from '../utils/chartTimeMarks';
+import { estimatePillSize, monoTextRect, placeChartPills, type PillSize, type Rect } from '../utils/chartPills';
 import { CHART_MODEL_KEYS, type ChartModelKey, type HourlyChartPoint } from '../utils/hourlyChartSeries';
 import { getSafeLocale } from '../utils/formatters';
 import { precipKind } from '../utils/precipKind';
@@ -66,8 +67,8 @@ const TAB_COLOR: Record<ChartTab, string> = {
 const PADDING_LEFT = 6;
 const PADDING_RIGHT = 36;
 const PADDING_BOTTOM = 26;
-// Mitja amplada aproximada d'una píndola («Mínima 12° · 05H»): la que es fa servir per no tapar la corba.
-const PILL_HALF_WIDTH = 55;
+// Xifra del desacord (font-mono 11 px, semibold, px-0.5): alçada de la caixa.
+const SPREAD_LABEL_HEIGHT = 17;
 
 const PAD_X = 'px-4 sm:px-5 md:px-6';
 
@@ -134,8 +135,6 @@ const LAYERS: Record<ChartLayer, LayerConfig> = {
     humidity: { key: 'humidity', ...CHART_COLORS.humidity },
     snowLevel: { key: 'snowLevel', ...CHART_COLORS.snowLevel }
 };
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels, layer, hoveredIndex, setHoveredIndex, height, lang = 'ca', label, nowIndex = null, annotations }: SingleHourlyChartProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -249,6 +248,27 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
   const nights = useMemo(() => nightRuns(data ?? []), [data]);
   const dayChanges = useMemo(() => dayChangeIndices(data ?? []), [data]);
 
+  // Mida real de les píndoles (canvia amb l'idioma i les xifres), per col·locar-les sense que tapin res. Abans de poder-la
+  // mesurar (i a jsdom, que no mesura), una aproximació pel nombre de lletres.
+  const highPillRef = useRef<HTMLSpanElement>(null);
+  const lowPillRef = useRef<HTMLSpanElement>(null);
+  const highText = annotations?.high ? `${annotations.high.label} ${annotations.high.value} · ${annotations.high.hour}` : '';
+  const lowText = annotations?.low ? `${annotations.low.label} ${annotations.low.value} · ${annotations.low.hour}` : '';
+  const [pillSizes, setPillSizes] = useState<{ high: PillSize | null; low: PillSize | null }>({ high: null, low: null });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const sizeOf = (el: HTMLSpanElement | null): PillSize | null => (el && el.offsetWidth > 0 ? { w: el.offsetWidth, h: el.offsetHeight } : null);
+      const next = { high: sizeOf(highPillRef.current), low: sizeOf(lowPillRef.current) };
+      const same = (a: PillSize | null, b: PillSize | null) => a?.w === b?.w && a?.h === b?.h;
+      setPillSizes(prev => (same(prev.high, next.high) && same(prev.low, next.low) ? prev : next));
+    };
+    measure();
+    // La lletra pot arribar després del primer pintat i canviar-ne l'amplada.
+    let alive = true;
+    document.fonts?.ready?.then(() => { if (alive) measure(); }).catch(() => {});
+    return () => { alive = false; };
+  }, [highText, lowText]);
+
   if (!data || data.length === 0) return null;
 
   const hoverData = hoveredIndex !== null && hoveredIndex < points.length ? points[hoveredIndex] : null;
@@ -267,25 +287,36 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
   const barWidth = Math.max(3, Math.min(16, stepX * 0.6));
   const everyLabel = width < 600 ? 4 : 3;
 
-  // Marques sobre la corba. Les píndoles es queden dins del gràfic (no surten pels costats ni tapen l'eix).
-  const pillX = (x: number) => clamp(x, PADDING_LEFT + 48, width - PADDING_RIGHT - 48);
+  // Marques sobre la corba: la màxima, la mínima i el claudàtor del desacord màxim.
   const highPoint = annotations?.high && points[annotations.high.index]?.value !== null ? points[annotations.high.index] : null;
   const lowPoint = annotations?.low && points[annotations.low.index]?.value !== null ? points[annotations.low.index] : null;
-  // La mínima va sota el punt si hi cap i no hi ha el claudàtor del desacord a tocar (la tapava); si no, a sobre.
-  const spreadNearLow = !!annotations?.spread && !!annotations.low && Math.abs(annotations.spread.index - annotations.low.index) <= 3;
-  const lowBelow = lowPoint !== null && lowPoint.y + 30 <= baselineY && !spreadNearLow;
-  // A sobre, per damunt del punt més alt de la corba que queda sota la píndola (la corba no és plana a prop del mínim).
-  const lowAboveTop = (() => {
-      if (!lowPoint) return 0;
-      const cx = pillX(lowPoint.x);
-      const ys = points.filter(p => p.value !== null && Math.abs(p.x - cx) <= PILL_HALF_WIDTH).map(p => p.y);
-      const curveTop = ys.length > 0 ? Math.min(...ys) : lowPoint.y;
-      return Math.max(0, Math.min(lowPoint.y - 40, curveTop - 28));
-  })();
   const spreadBand = annotations?.spread ? paths.band[annotations.spread.index] : null;
   // A tocar de l'eix de la dreta, el claudàtor i la xifra van a l'esquerra de l'hora (si no, trepitjarien l'escala).
   const spreadOnLeft = !!spreadBand && spreadBand.x + 9 + 44 > width - PADDING_RIGHT;
   const spreadX = annotations?.spread && spreadBand ? spreadBand.x + (spreadOnLeft ? -9 : 9) : null;
+  const spreadLabelTop = spreadBand ? (spreadBand.top + spreadBand.bottom) / 2 - 8 : 0;
+
+  // Les píndoles, on no tapin res (vegeu utils/chartPills.ts): el nom del dia, el claudàtor i la seva xifra, l'altra
+  // píndola i la corba.
+  const pillLayout = (() => {
+      if (!highPoint && !lowPoint) return null;
+      const obstacles: Rect[] = dayChanges.map(i =>
+          monoTextRect(indexToX(i, points.length, dims) + 5, paddingTop + 12, formatDayLabel(data[i].time, locale), 11));
+      if (spreadBand && spreadX !== null && annotations?.spread) {
+          obstacles.push({ l: spreadX - 4, r: spreadX + 4, t: spreadBand.top - 1, b: spreadBand.bottom + 1 });
+          const labelW = annotations.spread.text.length * 11 * 0.6 + 4;
+          const labelL = spreadOnLeft ? spreadX - 6 - labelW : spreadX + 6;
+          obstacles.push({ l: labelL, r: labelL + labelW, t: spreadLabelTop, b: spreadLabelTop + SPREAD_LABEL_HEIGHT });
+      }
+      return placeChartPills({
+          plotRight: width - PADDING_RIGHT,
+          baselineY,
+          curve: points.filter(p => p.value !== null),
+          high: highPoint ? { x: highPoint.x, y: highPoint.y, size: pillSizes.high ?? estimatePillSize(highText) } : null,
+          low: lowPoint ? { x: lowPoint.x, y: lowPoint.y, size: pillSizes.low ?? estimatePillSize(lowText) } : null,
+          obstacles
+      });
+  })();
 
   // Arrossegar el dit per sobre del gràfic recorre les hores (els rectangles només senten el primer contacte).
   const handleTouch = (e: React.TouchEvent<SVGSVGElement>) => {
@@ -375,10 +406,13 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
         )}
         {highPoint && <circle cx={highPoint.x} cy={highPoint.y} r="3.5" fill={currentConfig.color} />}
         {lowPoint && <circle cx={lowPoint.x} cy={lowPoint.y} r="3.5" fill={currentConfig.color} />}
-        {/* Mínima a sobre: prou amunt per no tapar la corba, amb una línia guia fins al punt */}
-        {lowPoint && !lowBelow && (
-          <line x1={lowPoint.x} y1={lowAboveTop + 22} x2={lowPoint.x} y2={lowPoint.y - 6} stroke="rgba(226,232,240,0.45)" strokeWidth="1" strokeDasharray="2 3" />
-        )}
+        {/* Píndola apartada del seu punt (per no tapar la corba ni cap text): una línia guia fins al punt */}
+        {([['high', highPoint], ['low', lowPoint]] as const).map(([key, point]) => {
+          const guide = point ? pillLayout?.[key]?.guide : null;
+          return guide ? (
+            <line key={`guide-${key}`} data-testid={`pill-${key}-guide`} x1={guide.x1} y1={guide.y1} x2={guide.x2} y2={guide.y2} stroke="rgba(226,232,240,0.45)" strokeWidth="1" strokeDasharray="2 3" />
+          ) : null;
+        })}
 
         {/* Marca d'"ara" */}
         {nowPoint && (
@@ -429,18 +463,18 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
         )}
       </svg>
 
-      {highPoint && annotations?.high && (
-        <span data-testid="pill-high" className={pillClass} style={{ left: pillX(highPoint.x), top: Math.max(0, highPoint.y - 28) }}>
+      {highPoint && annotations?.high && pillLayout?.high && (
+        <span ref={highPillRef} data-testid="pill-high" className={pillClass} style={{ left: pillLayout.high.left, top: pillLayout.high.top }}>
           <span>{annotations.high.label}</span> <span className="font-semibold text-slate-50">{annotations.high.value}</span> · <span>{annotations.high.hour}</span>
         </span>
       )}
-      {lowPoint && annotations?.low && (
-        <span data-testid="pill-low" className={pillClass} style={{ left: pillX(lowPoint.x), top: lowBelow ? lowPoint.y + 9 : lowAboveTop }}>
+      {lowPoint && annotations?.low && pillLayout?.low && (
+        <span ref={lowPillRef} data-testid="pill-low" className={pillClass} style={{ left: pillLayout.low.left, top: pillLayout.low.top }}>
           <span>{annotations.low.label}</span> <span className="font-semibold text-slate-50">{annotations.low.value}</span> · <span>{annotations.low.hour}</span>
         </span>
       )}
       {spreadBand && spreadX !== null && annotations?.spread && (
-        <span className={`absolute z-10 pointer-events-none rounded bg-[#0b0d14]/80 px-0.5 font-mono text-[11px] font-semibold text-amber-300 ${spreadOnLeft ? '-translate-x-full' : ''}`} style={{ left: spreadOnLeft ? spreadX - 6 : spreadX + 6, top: (spreadBand.top + spreadBand.bottom) / 2 - 8 }}>
+        <span className={`absolute z-10 pointer-events-none rounded bg-[#0b0d14]/80 px-0.5 font-mono text-[11px] font-semibold text-amber-300 ${spreadOnLeft ? '-translate-x-full' : ''}`} style={{ left: spreadOnLeft ? spreadX - 6 : spreadX + 6, top: spreadLabelTop }}>
           {annotations.spread.text}
         </span>
       )}

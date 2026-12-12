@@ -22,7 +22,7 @@ describe('fetchAllWeatherData — qualitat de l\'aire', () => {
         const result = await fetchAllWeatherData(41.98, 2.82, 'C', 'ca', 'Girona', 'ES');
 
         expect(result.weatherRaw).toBe(WEATHER);
-        expect(result.aqiData).toBeNull();
+        await expect(result.aqiPromise).resolves.toBeNull();
         expect(result.geoData).toEqual({ city: 'Girona', country: 'ES' });
     });
 
@@ -32,7 +32,16 @@ describe('fetchAllWeatherData — qualitat de l\'aire', () => {
 
         const result = await fetchAllWeatherData(41.98, 2.82, 'C', 'ca', 'Girona', 'ES');
 
-        expect(result.aqiData).toBe(aqi);
+        await expect(result.aqiPromise).resolves.toBe(aqi);
+    });
+
+    it('la previsió no espera la qualitat de l\'aire: arriba encara que aquella no respongui mai', async () => {
+        vi.mocked(getAirQualityData).mockImplementation(() => new Promise<AirQualityData>(() => {}));
+
+        const result = await fetchAllWeatherData(41.98, 2.82, 'C', 'ca', 'Girona', 'ES');
+
+        expect(result.weatherRaw).toBe(WEATHER);
+        expect(result.geoData).toEqual({ city: 'Girona', country: 'ES' });
     });
 
     it('si falla la previsió, l\'error arriba com sempre', async () => {
