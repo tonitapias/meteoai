@@ -44,6 +44,15 @@ export const API_FORECAST_DAYS = "8"; // Dies de previsió
 // Que cap dels quatre globals no quedi buit en silenci ho vigila src/test/global-models-api-contract.test.ts (diari).
 export const API_MODELS_LIST = "best_match,ecmwf_ifs,ecmwf_aifs025_single,gfs_global,icon_seamless"; // Models base
 
+// La previsió es demana en DUES peticions (services/weatherApi.ts::getWeatherData). Open-Meteo compta cada 10 variables
+// com una consulta i multiplica les variables pel nombre de models (open-meteo.com/en/pricing): les 70 variables als 5
+// models feien 350 sèries, 35 consultes per lloc, i dels 4 models de comparació l'app en llençava el temps actual sencer i
+// gairebé tots els agregats diaris. Ara el model principal porta totes les variables (7 consultes) i els de comparació,
+// només el que se'n fa servir (12,8): totes les horàries (gràfics, icones, cota de neu, cisallament, acord a curt termini
+// i forats de la principal, vegeu weatherMappers.getSmartVal) i, dels dies, PARAMS_DAILY_COMPARISON.
+export const API_PRIMARY_MODEL = "best_match";
+export const API_COMPARISON_MODELS = API_MODELS_LIST.split(',').filter(m => m !== API_PRIMARY_MODEL).join(',');
+
 // --- CONFIGURACIÓ DE VARIABLES METEOROLÒGIQUES ---
 // MILLORA DE SEGURETAT: Afegim 'as const' per fer les llistes de lectura exclusiva (Read-Only).
 // Això evita mutacions accidentals (bugs) des d'altres parts de l'app.
@@ -73,6 +82,12 @@ export const PARAMS_DAILY = [
     "snowfall_sum", "precipitation_hours", "precipitation_probability_max", "wind_speed_10m_max", 
     "wind_gusts_10m_max", "wind_direction_10m_dominant", "shortwave_radiation_sum", 
     "et0_fao_evapotranspiration"
+] as const;
+
+// Agregats diaris dels models de comparació: els que llegeixen el rang entre models i la fiabilitat de cada dia
+// (utils/dailyModelSpread.ts i rules/reliabilityRules.ts). Si una pantalla nova en necessita un altre, cal afegir-lo aquí.
+export const PARAMS_DAILY_COMPARISON = [
+    "temperature_2m_max", "temperature_2m_min", "precipitation_sum"
 ] as const;
 
 // --- QUALITAT DE L'AIRE ---

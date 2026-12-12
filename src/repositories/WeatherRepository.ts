@@ -2,6 +2,7 @@
 import * as Sentry from "@sentry/react";
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
 import { normalizeModelData } from '../utils/normData';
+import { hasModelComparison } from '../utils/comparisonForecast';
 import { injectBaseRainEvidence } from '../utils/regionalModelEngine';
 import { injectEngineSnowfall } from '../utils/engineSnowfall';
 import { injectAifsTemperatureBlend } from '../utils/aifsTemperatureBlend';
@@ -18,12 +19,14 @@ import type { Language } from '../translations';
 import { CACHE_TTL, OFFLINE_SNAPSHOT } from '../constants/cacheConfig';
 
 // Paquet desat a la cache. `regionalMissing`: el lloc té model regional però aquesta vegada no s'ha pogut fer servir
-// (vegeu CACHE_TTL.WEATHER_REGIONAL_RETRY); `cachedAt` permet aplicar-li el TTL curt. Els paquets antics no porten
-// cap dels dos camps i es tracten com sempre.
+// (vegeu CACHE_TTL.WEATHER_REGIONAL_RETRY). `comparisonMissing`: la petició dels models de comparació ha fallat i la
+// previsió va sense (vegeu weatherApi.getWeatherData). `cachedAt` permet aplicar a tots dos el TTL curt. Els paquets
+// antics no porten cap d'aquests camps i es tracten com sempre.
 interface WeatherCachePacket {
     weather: ExtendedWeatherData;
     aqi: AirQualityData | null;
     regionalMissing?: boolean;
+    comparisonMissing?: boolean;
     cachedAt?: number;
 }
 
@@ -128,6 +131,7 @@ const fetchFreshWeather = async (
     ]);
 
     let processedData = normalizeModelData(weatherRaw);
+    const comparisonMissing = !hasModelComparison(processedData);
 
     // 3. Integració del model regional (si la petició ha tingut èxit)
     if (regionalRaw && regionalModel && runRegionalModelWorker) {
@@ -184,7 +188,9 @@ const fetchFreshWeather = async (
     const packet: WeatherCachePacket = {
         weather: processedData,
         aqi: fetchedAqi,
-        ...(regionalMissing ? { regionalMissing: true, cachedAt: Date.now() } : {})
+        ...(regionalMissing ? { regionalMissing: true } : {}),
+        ...(comparisonMissing ? { comparisonMissing: true } : {}),
+        ...(regionalMissing || comparisonMissing ? { cachedAt: Date.now() } : {})
     };
 
     // 5. Guardar a Cache
@@ -284,11 +290,12 @@ export const WeatherRepository = {
             saved = await cacheService.getEntry<WeatherCachePacket>(cacheKey);
             const cachedPacket = saved?.data;
             const fresh = !!saved && Date.now() - saved.savedAt <= CACHE_TTL.WEATHER;
-            // Sense model regional (fallada puntual o permanent) el paquet només val CACHE_TTL.WEATHER_REGIONAL_RETRY:
-            // passat aquest temps es torna a demanar tot per donar una altra oportunitat al model regional.
-            const regionalRetryDue = !!cachedPacket?.regionalMissing
-                && (typeof cachedPacket.cachedAt !== 'number' || Date.now() - cachedPacket.cachedAt > CACHE_TTL.WEATHER_REGIONAL_RETRY);
-            if (cachedPacket && fresh && !regionalRetryDue) {
+            // Sense model regional (fallada puntual o permanent) o sense models de comparació, el paquet només val
+            // CACHE_TTL.WEATHER_REGIONAL_RETRY: passat aquest temps es torna a demanar tot per donar-los una altra oportunitat.
+            const partial = !!cachedPacket?.regionalMissing || !!cachedPacket?.comparisonMissing;
+            const retryDue = partial
+                && (typeof cachedPacket?.cachedAt !== 'number' || Date.now() - cachedPacket.cachedAt > CACHE_TTL.WEATHER_REGIONAL_RETRY);
+            if (cachedPacket && fresh && !retryDue) {
                 return {
                     success: true,
                     data: cachedPacket.weather,

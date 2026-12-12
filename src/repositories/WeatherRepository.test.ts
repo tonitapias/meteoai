@@ -30,15 +30,25 @@ const GIRONA = { lat: 41.98, lon: 2.82 };        // zona d'AROME HD
 const CAPE_TOWN = { lat: -33.92, lon: 18.42 };   // cap model regional
 const NATAL = { lat: -5.79, lon: -35.21 };       // tròpic, cap model regional
 
-// Resposta mínima del model global (objectes nous a cada crida: el repositori els transforma).
+// Resposta mínima del model global amb un model de comparació (objectes nous a cada crida: el repositori els transforma).
 const globalResponse = (): FetchResult => ({
     weatherRaw: {
         current: { time: '2026-09-26T12:00', temperature_2m: 20 },
-        hourly: { time: ['2026-09-26T12:00'], temperature_2m: [20] },
+        hourly: { time: ['2026-09-26T12:00'], temperature_2m: [20], temperature_2m_gfs_global: [19] },
         daily: { time: ['2026-09-26'] }
     } as unknown as WeatherData,
     geoData: { city: 'Girona', country: 'ES' },
     aqiPromise: Promise.resolve(null)
+});
+
+// La petició dels models de comparació ha fallat: només hi ha la del model principal (vegeu weatherApi.getWeatherData).
+const primaryOnlyResponse = (): FetchResult => ({
+    ...globalResponse(),
+    weatherRaw: {
+        current: { time: '2026-09-26T12:00', temperature_2m: 20 },
+        hourly: { time: ['2026-09-26T12:00'], temperature_2m: [20] },
+        daily: { time: ['2026-09-26'] }
+    } as unknown as WeatherData
 });
 
 type WorkerFn = (base: ExtendedWeatherData) => Promise<ExtendedWeatherData>;
@@ -49,7 +59,7 @@ const workerFails: WorkerFn = async () => { throw new Error('Worker Critical Err
 const load = (where: { lat: number; lon: number }, worker: WorkerFn) =>
     WeatherRepository.get(where.lat, where.lon, 'C', 'ca', 'Lloc', 'ES', worker as never);
 
-type Packet = { regionalMissing?: boolean; cachedAt?: number };
+type Packet = { regionalMissing?: boolean; comparisonMissing?: boolean; cachedAt?: number };
 const lastPacket = (): Packet => {
     const calls = vi.mocked(cacheService.set).mock.calls;
     return calls[calls.length - 1]?.[1] as Packet;
@@ -137,6 +147,44 @@ describe('WeatherRepository — cache quan el model regional falla', () => {
         const result = await load(GIRONA, workerOk);
         expect(fetchAllWeatherData).not.toHaveBeenCalled();
         expect(result.data.current.source).toBe('AROME HD');
+    });
+});
+
+describe('WeatherRepository — cache quan falla la petició dels models de comparació', () => {
+    beforeEach(() => {
+        store.clear();
+        vi.clearAllMocks();
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(T0);
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('amb els models de comparació: es desa sense marca', async () => {
+        vi.mocked(fetchAllWeatherData).mockImplementation(async () => globalResponse());
+        const result = await load(CAPE_TOWN, workerOk);
+        expect(result.data.hourlyComparison?.gfs?.[0]).toMatchObject({ temperature_2m: 19 });
+        expect(lastPacket().comparisonMissing).toBeUndefined();
+        expect(lastPacket().cachedAt).toBeUndefined();
+    });
+
+    it('sense: es mostra la previsió principal, el paquet es marca i als 2 min es torna a demanar', async () => {
+        vi.mocked(fetchAllWeatherData).mockImplementation(async () => primaryOnlyResponse());
+        const first = await load(CAPE_TOWN, workerOk);
+        expect(first.success).toBe(true);
+        expect(first.data.hourly.temperature_2m).toEqual([20]);
+        expect(lastPacket()).toMatchObject({ comparisonMissing: true, cachedAt: T0 });
+        expect(lastPacket().regionalMissing).toBeUndefined();
+
+        vi.setSystemTime(T0 + 1 * MIN);
+        await load(CAPE_TOWN, workerOk);
+        expect(fetchAllWeatherData).toHaveBeenCalledTimes(1);
+
+        vi.mocked(fetchAllWeatherData).mockImplementation(async () => globalResponse());
+        vi.setSystemTime(T0 + CACHE_TTL.WEATHER_REGIONAL_RETRY + 1000);
+        const retry = await load(CAPE_TOWN, workerOk);
+        expect(fetchAllWeatherData).toHaveBeenCalledTimes(2);
+        expect(retry.data.hourlyComparison?.gfs?.[0]).toMatchObject({ temperature_2m: 19 });
+        expect(lastPacket().comparisonMissing).toBeUndefined();
     });
 });
 
