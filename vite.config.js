@@ -134,7 +134,7 @@ export default defineConfig({
       manifest: {
         name: 'MeteoToni AI',
         short_name: 'MeteoToni',
-        description: "Previsió del temps amb quatre models mundials, el model nacional de més detall on n'hi ha i un resum fet per IA.",
+        description: "Previsió del temps amb quatre models mundials i, on n'hi ha, un d'alta resolució que cobreix la teva zona, amb un resum fet per IA.",
         lang: 'ca',
         theme_color: '#05060A',
         background_color: '#05060A',
