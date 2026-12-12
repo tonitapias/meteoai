@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import * as Sentry from "@sentry/react";
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary';
 import './index.css';
 
 // Contexts
@@ -99,10 +100,14 @@ if (!rootElement) {
   throw new Error("ERROR CRÍTIC: No s'ha trobat l'element 'root' al index.html");
 }
 
+// La protecció de més amunt: el que no recull cap altra (un modal o la benvinguda que no s'han pogut baixar, sobretot
+// just després d'una publicació) ja no deixa la pantalla en blanc. Vegeu components/ErrorBoundary.tsx.
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <GeoLocationProvider>
-      <App />
-    </GeoLocationProvider>
+    <ErrorBoundary scope="app">
+      <GeoLocationProvider>
+        <App />
+      </GeoLocationProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );
