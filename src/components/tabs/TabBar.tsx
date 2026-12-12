@@ -56,14 +56,15 @@ const RADAR = 'border border-indigo-500/45 bg-indigo-500/[0.14] transition-color
 const THUMB = 'block shrink-0 overflow-hidden bg-[#0a1222] bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:6px_6px]';
 
 // Les classes de cada lloc: a baix, icona damunt del nom (cinc botons a 320 px); a dalt, icona i nom en línia.
-// Per sota de 360 px tot s'estreny (Radar de 64 px, marc i marges mínims, lletra d'11,5 px) perquè «Prévisions» hi
-// càpiga sencer: a 320 px cada pestanya fa 57 px.
+// Per sota de 360 px tot s'estreny (Radar de 64 px, marc i marges mínims, lletra d'11,5 px) perquè l'etiqueta més llarga
+// («Previsión» i «Prévision», 51 px) hi càpiga sencera: a 320 px cada pestanya fa 56 px. A 360, amb lletra de 12 px,
+// 54 px en 58 (sense farciment lateral: amb 2 px a cada costat, «Prévisions» es tallava i «Previsión» hi cabia just).
 const PLACEMENT = {
   bottom: {
     bar: 'fixed inset-x-0 bottom-0 z-40 font-sans border-t border-white/10 bg-[#05060A] shadow-[0_-8px_24px_rgba(0,0,0,0.5)] pb-[env(safe-area-inset-bottom)]',
     row: 'max-w-5xl mx-auto flex items-stretch gap-1 min-[360px]:gap-1.5 px-2 py-[7px]',
     list: `${PANEL} flex-1 min-w-0 p-0.5 min-[360px]:p-1 min-[360px]:gap-0.5`,
-    tab: `${TAB} flex-1 min-w-0 min-h-[50px] flex-col gap-[5px] min-[360px]:px-0.5 rounded-[14px] text-[11.5px] min-[360px]:text-xs`,
+    tab: `${TAB} flex-1 min-w-0 min-h-[50px] flex-col gap-[5px] rounded-[14px] text-[11.5px] min-[360px]:text-xs`,
     radar: `${RADAR} relative shrink-0 w-16 min-[360px]:w-[84px] flex flex-col items-center justify-center gap-[5px] rounded-2xl min-[360px]:rounded-[18px] text-xs font-semibold leading-none text-indigo-100`,
     thumb: `${THUMB} h-6 w-[38px] rounded-md min-[360px]:h-[29px] min-[360px]:w-[46px] min-[360px]:rounded-[7px]`,
   },

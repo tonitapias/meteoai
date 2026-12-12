@@ -111,6 +111,6 @@ describe('TabBar → patró de pestanyes d\'ARIA', () => {
         };
         expect(names('es')).toEqual(['Ahora', 'Previsión', 'Detalle', 'Cielo']);
         expect(names('en')).toEqual(['Now', 'Forecast', 'Details', 'Sky']);
-        expect(names('fr')).toEqual(['Actuel', 'Prévisions', 'Détails', 'Ciel']);
+        expect(names('fr')).toEqual(['Actuel', 'Prévision', 'Détails', 'Ciel']);
     });
 });

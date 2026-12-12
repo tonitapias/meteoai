@@ -248,7 +248,8 @@ export const fr = {
   tabs: {
     label: "Sections météo",
     now: "Actuel",
-    forecast: "Prévisions",
+    // Au singulier : «Prévisions» ne tenait pas dans l'onglet à 320 et à 360 px (les quatre onglets ont la même largeur).
+    forecast: "Prévision",
     detail: "Détails",
     sky: "Ciel",
     radar: "Radar",
