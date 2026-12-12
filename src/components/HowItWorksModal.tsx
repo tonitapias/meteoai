@@ -1,7 +1,7 @@
 // src/components/HowItWorksModal.tsx
 // "Com funciona", obert des de la benvinguda i des del full «Configuració» del tauler: d'on surt la previsió (models globals, model d'alta resolució,
 // observació i avisos oficials, resum amb IA). Mateix llenguatge que la benvinguda: superfície opaca, un sol
-// accent i sense desenfocaments, filtres ni animacions en bucle (mòbils modestos). Les xifres del text (5 fonts,
+// accent i sense desenfocaments, filtres ni animacions en bucle (mòbils modestos). Les xifres del text (4 models mundials,
 // 14 models, 1-5 km, 7 fonts oficials) s'han de revisar si canvien API_MODELS_LIST, REGIONAL_MODELS o alertsApi.
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X, Globe, Mountain, Radar, Sparkles } from 'lucide-react';
@@ -36,7 +36,7 @@ export default function HowItWorksModal({ onClose, t }: HowItWorksModalProps) {
   }, [onClose]);
 
   const iconClass = 'w-4 h-4 shrink-0 text-sky-300';
-  const globalModels = [h.modelEcmwf, h.modelAifs, h.modelGfs, h.modelIcon, h.modelBestMatch];
+  const globalModels = [h.modelEcmwf, h.modelAifs, h.modelGfs, h.modelIcon];
 
   const steps: Step[] = [
     {
