@@ -182,9 +182,10 @@ export default function WelcomeScreen({ lang, setLang, t, onLocate, onSelectLoca
       setElevatorOpen(null);
     }
   }, []);
-  // Al primer gest ja es comença a baixar l'ascensor: al tercer hi ha de ser.
-  const prefetchSkyElevator = useCallback(() => { void loadSkyElevator(); }, []);
-  const prefetchEarthElevator = useCallback(() => { void loadEarthElevator(); }, []);
+  // Al primer gest ja es comença a baixar l'ascensor: al tercer hi ha de ser. Si no arriba, no cal cap avís aquí: en
+  // obrir-lo, el lazy() ho torna a demanar, i si encara falla ho recull la protecció de més amunt (ErrorBoundary).
+  const prefetchSkyElevator = useCallback(() => { loadSkyElevator().catch(() => {}); }, []);
+  const prefetchEarthElevator = useCallback(() => { loadEarthElevator().catch(() => {}); }, []);
   useColumnStretch(columnRef, {
     onPull: prefetchSkyElevator,
     onOpen: openSkyElevator,
