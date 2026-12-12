@@ -59,14 +59,28 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000, // Ajustat a 2MB per silenciar l'avís del motor GIS WebGL
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Separem les llibreries grans per optimitzar la càrrega i la persistència a la memòria cau
-          'vendor-react': ['react', 'react-dom'], //[cite: 3]
-          'vendor-utils': ['lucide-react', 'zod'], //[cite: 3]
-          'vendor-mapbox': ['mapbox-gl'] // NOU: Aïllament estratègic de la llibreria WebGL
-          // La temperatura en superfície (@openmeteo/weather-map-layer) NO va aquí: un bloc manual s'enduria l'ajudant
-          // de precàrrega de Vite i el bloc principal l'importaria d'entrada. Té el seu bloc per l'import dinàmic de
-          // hooks/radar/openMeteoLayerLib.ts.
+        // Separem les llibreries grans per optimitzar la càrrega i la persistència a la memòria cau: un desplegament
+        // només canvia el bloc principal, i qui ja té l'app no torna a baixar React, Sentry ni la resta.
+        // Una funció i no la llista {bloc: [paquets]}: amb la llista, 'react-dom/client' (el renderitzador, uns 175 KB)
+        // acabava al bloc principal i vendor-react feia 4 KB; i en afegir-hi Sentry, el seu bloc s'enduia 'react' i el
+        // jsx-runtime, i tots els blocs de l'app en depenien.
+        // La temperatura en superfície (@openmeteo/weather-map-layer) NO va aquí: un bloc manual s'enduria l'ajudant
+        // de precàrrega de Vite i el bloc principal l'importaria d'entrada. Té el seu bloc per l'import dinàmic de
+        // hooks/radar/openMeteoLayerLib.ts.
+        manualChunks(id) {
+          if (id.includes('commonjsHelpers')) return 'vendor-react';
+          // El mòdul que la importa ha d'anar amb ella: sol, Rollup el fondria al bloc principal, i aquest arrossegaria
+          // la gravació d'entrada.
+          if (id.includes('/src/utils/sentryReplay')) return 'sentry-replay';
+          if (!id.includes('/node_modules/')) return undefined;
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          // La gravació (@sentry/replay) es baixa més tard (vegeu utils/sentryReplay.ts). Ha de tenir bloc propi: un bloc
+          // manual s'emporta tot el que importen els seus mòduls, i @sentry/browser la reexporta.
+          if (/\/node_modules\/@sentry\/replay\//.test(id)) return 'sentry-replay';
+          if (/\/node_modules\/@sentry\//.test(id)) return 'vendor-sentry';
+          if (/\/node_modules\/(lucide-react|zod)\//.test(id)) return 'vendor-utils';
+          if (/\/node_modules\/mapbox-gl\//.test(id)) return 'vendor-mapbox'; // el motor WebGL, només per al radar
+          return undefined;
         }
       }
     }
