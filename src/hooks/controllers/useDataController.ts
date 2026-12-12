@@ -20,7 +20,7 @@ interface DataControllerProps {
 
 export function useDataController({ lang, unit, now }: DataControllerProps) {
   // 1. Obtenció de Dades Pures
-  const { weatherData, loadedPlace, aqiData, aqiPending, loading, error, fetchWeatherByCoords, refreshLoadedLocation, getLastLoadedAt, clearWeather } = useWeather(lang, unit);
+  const { weatherData, loadedPlace, aqiData, aqiPending, loading, error, fetchWeatherByCoords, refreshLoadedLocation, getLastLoadedAt, retryFailedLoad, clearWeather } = useWeather(lang, unit);
   const { getCoordinates } = useGeoLocation();
 
   // Sense això la previsió només es carregava en canviar d'ubicació i, amb l'app
@@ -72,6 +72,8 @@ export function useDataController({ lang, unit, now }: DataControllerProps) {
       fetchWeatherByCoords,
       // Torna a demanar la ubicació carregada sense esquelet de càrrega (botó "Reintenta" de la previsió desada).
       refreshLoadedLocation,
+      // Torna a demanar el lloc que no ha arribat (botó «Torna-ho a provar» de l'avís d'error).
+      retryFailedLoad,
       // Buida la previsió i atura'n els refrescos (botó Inici).
       clearWeather,
       getCoordinates

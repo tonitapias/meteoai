@@ -451,7 +451,16 @@ export const en = {
   notifWait: "Please wait a few seconds before updating again.",
   notifLocationSuccess: "Location updated successfully.",
   notifLocationError: "Could not get location. Check permissions.",
-  fetchError: "Could not load weather data.", 
+  loadError: {
+    title: "Couldn't load the weather",
+    offline: "You're offline. It will try again on its own once you're back online.",
+    network: "Couldn't reach Open-Meteo, the service the data comes from. Check your connection and try again.",
+    quota: "Open-Meteo, the service the data comes from, has received too many requests and has paused them for a while. Try again later.",
+    server: "Open-Meteo, the service the data comes from, isn't responding right now. This usually lasts a few minutes.",
+    timeout: "The forecast took too long to arrive. Your connection seems slow.",
+    other: "The data for this place couldn't be read. The problem has been reported.",
+    retry: "Try again",
+  },
   offlineSnapshot: {
     title: "Saved forecast",
     body: "Couldn't update. This is the forecast from {time} ({age} ago).",
