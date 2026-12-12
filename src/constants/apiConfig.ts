@@ -46,10 +46,13 @@ export const API_MODELS_LIST = "best_match,ecmwf_ifs,ecmwf_aifs025_single,gfs_gl
 
 // La previsió es demana en DUES peticions (services/weatherApi.ts::getWeatherData). Open-Meteo compta cada 10 variables
 // com una consulta i multiplica les variables pel nombre de models (open-meteo.com/en/pricing): les 70 variables als 5
-// models feien 350 sèries, 35 consultes per lloc, i dels 4 models de comparació l'app en llençava el temps actual sencer i
-// gairebé tots els agregats diaris. Ara el model principal porta totes les variables (7 consultes) i els de comparació,
-// només el que se'n fa servir (12,8): totes les horàries (gràfics, icones, cota de neu, cisallament, acord a curt termini
-// i forats de la principal, vegeu weatherMappers.getSmartVal) i, dels dies, PARAMS_DAILY_COMPARISON.
+// models comptaven 35 consultes per lloc. Amb diversos models, el temps actual només arriba d'un (verificat en viu el
+// 12-12-2026), i dels 4 de comparació l'app en llençava gairebé tots els agregats diaris. Ara el model principal porta
+// totes les variables (7 consultes) i els de comparació, només el que se'n fa servir (12,8): totes les horàries (gràfics,
+// icones, cota de neu, cisallament, acord a curt termini i forats de la principal, vegeu weatherMappers.getSmartVal) i,
+// dels dies, PARAMS_DAILY_COMPARISON. Verificat en viu (Barcelona, Nova York i Delhi): les 202 sèries que fa servir l'app
+// surten idèntiques de les dues maneres. Només canvien la latitud i la longitud de la resposta (el punt de la graella del
+// model), que l'app no fa servir: la ubicació és la del lloc cercat (WeatherRepository, processedData.location).
 export const API_PRIMARY_MODEL = "best_match";
 export const API_COMPARISON_MODELS = API_MODELS_LIST.split(',').filter(m => m !== API_PRIMARY_MODEL).join(',');
 
