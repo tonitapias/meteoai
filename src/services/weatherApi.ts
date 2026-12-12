@@ -11,16 +11,19 @@ import {
     API_FORECAST_TIMEOUT,
     API_RETRY_DELAYS_MS,
     API_FORECAST_DAYS,
-    API_MODELS_LIST,
+    API_PRIMARY_MODEL,
+    API_COMPARISON_MODELS,
     PARAMS_CURRENT,
     PARAMS_HOURLY,
     PARAMS_DAILY,
+    PARAMS_DAILY_COMPARISON,
     PARAMS_AQI_CURRENT,
     PARAMS_AQI_HOURLY,
     REGIONAL_HD_CURRENT,
     REGIONAL_HD_HOURLY
 } from "../constants/apiConfig";
 import type { RegionalModel } from "../constants/regionalModels";
+import { mergeComparisonForecast } from "../utils/comparisonForecast";
 
 const BASE_URL = OPEN_METEO_FORECAST_URL;
 const AIR_QUALITY_URL = import.meta.env.VITE_API_AQI_BASE || "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -175,6 +178,10 @@ const validateData = <T>(schema: ZodType<T, ZodTypeDef, unknown>, data: unknown,
 // el valor per defecte d'Open-Meteo). La conversió C→F es fa NOMÉS a formatTemp(), en un sol
 // lloc, per a totes les fonts (base i AROME) i tots els camps (main/max/min/apparent).
 // `unit` es manté al paràmetre només per traçabilitat al breadcrumb de Sentry.
+// Dues peticions (vegeu API_PRIMARY_MODEL): el model principal amb totes les variables i els quatre de comparació amb
+// només el que se'n fa servir, que es tornen a ajuntar abans de validar. Surten alhora i Open-Meteo les serveix en
+// ordre. Si falla la principal, falla la càrrega, com sempre. Si falla només la de comparació (fetchWithRetry ja l'ha
+// reportada a Sentry), la previsió surt igualment, sense comparar models, i la cache la torna a provar aviat.
 export const getWeatherData = async (lat: number, lon: number, unit: 'C' | 'F'): Promise<WeatherData> => {
     Sentry.addBreadcrumb({
         category: 'api-call',
@@ -183,23 +190,38 @@ export const getWeatherData = async (lat: number, lon: number, unit: 'C' | 'F'):
         data: { lat, lon, unit }
     });
 
-    const params = new URLSearchParams({
+    const common = {
         latitude: lat.toString(),
         longitude: lon.toString(),
-        current: PARAMS_CURRENT.join(','),
-        hourly: PARAMS_HOURLY.join(','),
-        daily: PARAMS_DAILY.join(','),
-        models: API_MODELS_LIST, 
         timezone: "auto",
         wind_speed_unit: "kmh",
         precipitation_unit: "mm",
-        forecast_days: API_FORECAST_DAYS 
+        forecast_days: API_FORECAST_DAYS
+    };
+    const primaryParams = new URLSearchParams({
+        ...common,
+        current: PARAMS_CURRENT.join(','),
+        hourly: PARAMS_HOURLY.join(','),
+        daily: PARAMS_DAILY.join(','),
+        models: API_PRIMARY_MODEL
+    });
+    const comparisonParams = new URLSearchParams({
+        ...common,
+        hourly: PARAMS_HOURLY.join(','),
+        daily: PARAMS_DAILY_COMPARISON.join(','),
+        models: API_COMPARISON_MODELS
     });
 
-    const response = await fetchWithRetry(`${BASE_URL}?${params.toString()}`, 'getWeatherData', FORECAST_TIMEOUT_MS);
-    const rawData: unknown = await response.json();
-    
-    return validateData<WeatherData>(WeatherResponseSchema, rawData, 'getWeatherData');
+    const primaryPromise = fetchWithRetry(`${BASE_URL}?${primaryParams.toString()}`, 'getWeatherData', FORECAST_TIMEOUT_MS)
+        .then(response => response.json() as Promise<unknown>);
+    const comparisonPromise = fetchWithRetry(`${BASE_URL}?${comparisonParams.toString()}`, 'getWeatherData:comparison', FORECAST_TIMEOUT_MS)
+        .then(response => response.json() as Promise<unknown>)
+        .catch((): null => null);
+
+    const primaryRaw = await primaryPromise;
+    const comparisonRaw = await comparisonPromise;
+
+    return validateData<WeatherData>(WeatherResponseSchema, mergeComparisonForecast(primaryRaw, comparisonRaw), 'getWeatherData');
 };
 
 // 2. Funció Qualitat Aire
