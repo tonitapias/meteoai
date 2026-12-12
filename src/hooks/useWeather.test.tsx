@@ -662,3 +662,75 @@ describe("useWeather — qualitat de l'aire que arriba tard", () => {
         expect(result.current.aqiPending).toBe(false);
     });
 });
+
+// --- AVÍS D'ERROR: PER QUÈ NO HA ARRIBAT I «TORNA-HO A PROVAR» (ErrorBanner) ---
+describe("useWeather — càrrega fallida: el motiu i tornar-ho a provar", () => {
+    const httpError = (status: number) => Object.assign(new Error(`API Error: ${status}`), { status });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('diu per què no ha arribat: la quota (429), el servidor (5xx) o la xarxa', async () => {
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(httpError(429));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        expect(result.current.error).toBe('quota');
+
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(httpError(503));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.38, 2.17, 'Barcelona', 'Espanya'); });
+        expect(result.current.error).toBe('server');
+
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.12, 1.25, 'Tarragona', 'Espanya'); });
+        expect(result.current.error).toBe('network');
+    });
+
+    it('«Torna-ho a provar» torna a demanar el mateix lloc (nom, país i origen) i, si arriba, treu l\'avís', async () => {
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(httpError(503));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya', 'gps'); });
+        expect(result.current.error).toBe('server');
+
+        vi.mocked(WeatherRepository.get).mockResolvedValueOnce(repoResponse('Girona'));
+        await act(async () => { await result.current.retryFailedLoad(); });
+
+        expect(WeatherRepository.get).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(WeatherRepository.get).mock.calls[1].slice(0, 6)).toEqual([41.98, 2.82, 'C', 'ca', 'Girona', 'Espanya']);
+        expect(result.current.error).toBeNull();
+        expect(result.current.loadedPlace).toEqual({ lat: 41.98, lon: 2.82, name: 'Girona', country: 'Espanya', origin: 'gps' });
+    });
+
+    it('torna-ho a provar just després de fallar (sense l\'antirrebot de 3 s), també triant el mateix lloc', async () => {
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        vi.mocked(WeatherRepository.get).mockRejectedValue(new TypeError('Failed to fetch'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        await act(async () => { await result.current.retryFailedLoad(); });
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        expect(WeatherRepository.get).toHaveBeenCalledTimes(3);
+    });
+
+    it('sense res que hagi fallat (o després de tornar a l\'inici), no fa res', async () => {
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        expect(result.current.retryFailedLoad()).toBeNull();
+
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(httpError(429));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        act(() => { result.current.clearWeather(); });
+
+        expect(result.current.retryFailedLoad()).toBeNull();
+        expect(WeatherRepository.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('un lloc que arriba bé després d\'un que ha fallat ja no deixa res per tornar a provar', async () => {
+        const { result } = renderHook(() => useWeather('ca', 'C'));
+        vi.mocked(WeatherRepository.get).mockRejectedValueOnce(httpError(429));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.98, 2.82, 'Girona', 'Espanya'); });
+        vi.mocked(WeatherRepository.get).mockResolvedValueOnce(repoResponse('Barcelona'));
+        await act(async () => { await result.current.fetchWeatherByCoords(41.38, 2.17, 'Barcelona', 'Espanya'); });
+
+        expect(result.current.error).toBeNull();
+        expect(result.current.retryFailedLoad()).toBeNull();
+    });
+});

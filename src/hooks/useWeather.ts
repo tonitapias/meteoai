@@ -5,10 +5,11 @@ import type { ExtendedWeatherData } from '../types/weatherLogicTypes'; // [FIX] 
 import type { AirQualityData } from '../types/weather';
 import { useRegionalModelWorker } from './useRegionalModelWorker';
 import { WeatherUnit } from '../utils/formatters';
-import { Language, TRANSLATIONS } from '../translations';
+import type { Language } from '../translations';
 import { WeatherRepository, type WeatherRepositoryResponse } from '../repositories/WeatherRepository';
 import { SENTRY_TAGS, FETCH_ERROR_TYPES } from '../constants/errorConstants';
 import type { LoadedPlace, PlaceOrigin } from '../utils/placeLink';
+import { classifyLoadError, type LoadErrorKind } from '../utils/loadError';
 
 export type WeatherFetchResult = 
     | { success: true }
@@ -24,7 +25,8 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
   // La previsió a pantalla ja ha sortit, però la qualitat de l'aire encara és en camí (vegeu aqiLate a WeatherRepository).
   const [aqiPending, setAqiPending] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Per què no ha arribat la previsió del lloc demanat (l'avís del tauler ho explica en l'idioma de l'app).
+  const [error, setError] = useState<LoadErrorKind | null>(null);
   // El lloc de `weatherData` tal com s'ha demanat: coordenades exactes (les del GPS, no les d'una previsió desada d'un
   // altre punt ni les d'un paquet de la cau) i si és la posició de l'usuari o un lloc consultat. Per a l'enllaç i per
   // compartir (vegeu placeForLink); canvia sempre juntament amb `weatherData`.
@@ -32,8 +34,6 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
 
   // Mantenim el hook del worker aquí per respectar el cicle de vida de React
   const { runRegionalModelWorker } = useRegionalModelWorker();
-
-  const t = TRANSLATIONS[lang] || TRANSLATIONS['ca'];
 
   // Ref per evitar duplicitat de crides (Debounce/Throttle manual)
   const lastFetchRef = useRef<{ lat: number; lon: number; unit: WeatherUnit; origin: PlaceOrigin; time: number } | null>(null);
@@ -56,6 +56,9 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
   // és. Ni una altra ubicació ni un refresc que ja ha portat la seva no es poden veure trepitjats per una de més vella;
   // en canvi, si el refresc falla, la de la previsió que continua a pantalla sí que hi arriba.
   const shownResponseRef = useRef<object | null>(null);
+
+  // El lloc que l'usuari ha demanat i no ha arribat: el botó «Torna-ho a provar» de l'avís el torna a demanar.
+  const failedRef = useRef<{ lat: number; lon: number; name: string; country?: string; origin: PlaceOrigin } | null>(null);
 
   // [FIX] Embolcallat en useCallback: sense això, cada render d'aquest hook
   // (p. ex. cada tick de rellotge de 60s que passa per useAppController)
@@ -87,6 +90,7 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
 
     if (!silent) {
       loadedRef.current = null;
+      failedRef.current = null;
       setLoading(true);
       setError(null);
     }
@@ -151,7 +155,12 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
         });
       }
 
-      if (!silent) setError(t.fetchError || "Error obtenint dades");
+      if (!silent) {
+        setError(classifyLoadError(err));
+        failedRef.current = { lat, lon, name: locationName, country, origin };
+        // Tornar a triar el mateix lloc just després d'una fallada l'ha de tornar a demanar (sense l'antirrebot de 3 s).
+        lastFetchRef.current = null;
+      }
 
       return {
           success: false,
@@ -161,7 +170,7 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     } finally {
       if (!silent && !isStale()) setLoading(false);
     }
-  }, [lang, unit, t, runRegionalModelWorker]);
+  }, [lang, unit, runRegionalModelWorker]);
 
   // `origin`: 'gps' només des dels botons de localitzar; cercador, favorits i enllaços són llocs consultats.
   const fetchWeatherByCoords = useCallback(
@@ -180,12 +189,21 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
 
   const getLastLoadedAt = useCallback(() => loadedRef.current?.at ?? null, []);
 
+  // «Torna-ho a provar» de l'avís d'error: el mateix lloc, amb el mateix nom, país i origen, i amb l'esquelet de
+  // càrrega (és l'usuari qui ho demana). Si no hi ha res que hagi fallat, no fa res.
+  const retryFailedLoad = useCallback((): Promise<WeatherFetchResult> | null => {
+    const failed = failedRef.current;
+    if (!failed) return null;
+    return loadWeather(failed.lat, failed.lon, failed.name, failed.country, failed.origin, false);
+  }, [loadWeather]);
+
   // Tornar a la benvinguda (botó Inici del tauler): es buida la pantalla i es desfà tot el que hi podria tornar a
   // carregar el lloc: la petició en curs i el resultat tardà d'una previsió desada (requestIdRef), el refresc en segon
   // pla (loadedRef) i l'antirrebot de 3 s (triar el mateix lloc just després l'ha de carregar de nou).
   const clearWeather = useCallback(() => {
     requestIdRef.current++;
     loadedRef.current = null;
+    failedRef.current = null;
     lastFetchRef.current = null;
     shownResponseRef.current = null;
     setWeatherData(null);
@@ -206,6 +224,7 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     fetchWeatherByCoords,
     refreshLoadedLocation,
     getLastLoadedAt,
+    retryFailedLoad,
     clearWeather
   };
 }

@@ -119,6 +119,7 @@ export function useAppController() {
           // Accions de Dades
           fetchWeatherByCoords: data.actions.fetchWeatherByCoords,
           refreshLoadedLocation: data.actions.refreshLoadedLocation,
+          retryFailedLoad: data.actions.retryFailedLoad,
           goHome,
           handleGetCurrentLocation: appActions.handleGetCurrentLocation,
 
@@ -166,7 +167,7 @@ export function useAppController() {
   }), [
       data.state.weatherData, data.state.aqiData, data.state.aqiPending, data.state.loading, openingLink, sharedPlace, data.state.error,
       data.state.lightning, data.state.calculations, favorites, recents, addRecent, ui.state.notification, ui.state.now,
-      data.actions.fetchWeatherByCoords, data.actions.refreshLoadedLocation, goHome,
+      data.actions.fetchWeatherByCoords, data.actions.refreshLoadedLocation, data.actions.retryFailedLoad, goHome,
       appActions.handleGetCurrentLocation, appActions.handleToggleFavorite, appActions.handleSharePlace,
       appActions.shareMyPosition, appActions.shareWeatherOnly, appActions.copyCoordinates, setShowShareSheet,
       ui.actions.setShowSettings, setLang, ui.actions.toggleDebug, ui.actions.setNotification, ui.actions.dismissNotification,

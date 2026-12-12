@@ -450,7 +450,16 @@ export const es = {
   notifWait: "Espera unos segundos antes de volver a actualizar.",
   notifLocationSuccess: "Ubicación actualizada correctamente.",
   notifLocationError: "No se pudo obtener la ubicación. Revisa los permisos.",
-  fetchError: "No se pudo cargar el tiempo.", 
+  loadError: {
+    title: "No se ha podido cargar el tiempo",
+    offline: "No hay conexión a internet. Se volverá a intentar solo cuando vuelvas a tenerla.",
+    network: "No se ha podido conectar con Open-Meteo, el servicio del que salen los datos. Comprueba la conexión y vuelve a intentarlo.",
+    quota: "Open-Meteo, el servicio del que salen los datos, ha recibido demasiadas consultas y las ha parado un rato. Vuelve a intentarlo más tarde.",
+    server: "Open-Meteo, el servicio del que salen los datos, no responde ahora mismo. Suele durar pocos minutos.",
+    timeout: "La previsión ha tardado demasiado en llegar. La conexión parece lenta.",
+    other: "No se han podido leer los datos de este lugar. Se ha notificado el problema.",
+    retry: "Volver a intentarlo",
+  },
   offlineSnapshot: {
     title: "Previsión guardada",
     body: "No se ha podido actualizar. Es la previsión de las {time} (hace {age}).",

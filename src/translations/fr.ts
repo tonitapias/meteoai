@@ -452,7 +452,16 @@ export const fr = {
   notifWait: "Veuillez patienter quelques secondes avant de mettre à jour.",
   notifLocationSuccess: "Localisation mise à jour avec succès.",
   notifLocationError: "Impossible d'obtenir la localisation. Vérifiez les permissions.",
-  fetchError: "Impossible de charger la météo.", 
+  loadError: {
+    title: "Impossible de charger la météo",
+    offline: "Pas de connexion internet. Un nouvel essai se fera tout seul dès que la connexion reviendra.",
+    network: "Impossible de joindre Open-Meteo, le service d'où viennent les données. Vérifiez la connexion et réessayez.",
+    quota: "Open-Meteo, le service d'où viennent les données, a reçu trop de requêtes et les a suspendues un moment. Réessayez plus tard.",
+    server: "Open-Meteo, le service d'où viennent les données, ne répond pas pour le moment. Cela dure généralement quelques minutes.",
+    timeout: "La prévision a mis trop de temps à arriver. La connexion semble lente.",
+    other: "Les données de ce lieu n'ont pas pu être lues. Le problème a été signalé.",
+    retry: "Réessayer",
+  },
   offlineSnapshot: {
     title: "Prévision enregistrée",
     body: "Mise à jour impossible. Voici la prévision de {time} (il y a {age}).",

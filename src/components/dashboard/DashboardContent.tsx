@@ -8,9 +8,9 @@ import ErrorBanner from '../ErrorBanner';
 import { TabbedDashboard } from './TabbedDashboard';
 
 export const DashboardContent = () => {
-    const { state } = useAppContext();
+    const { state, actions, t } = useAppContext();
 
-    if (state.error) return <ErrorBanner message={state.error} />;
+    if (state.error) return <ErrorBanner kind={state.error} text={t.loadError} onRetry={actions.retryFailedLoad} />;
     // openingLink: el primer render d'un enllaç, abans que l'efecte que el carrega hagi posat `loading`.
     if ((state.loading || state.openingLink) && !state.weatherData) return <LoadingSkeleton />;
     if (!state.weatherData) return null;

@@ -457,7 +457,17 @@ export const ca = {
   notifWait: "Espera uns segons abans de tornar a actualitzar.",
   notifLocationSuccess: "Ubicació actualitzada correctament.",
   notifLocationError: "No s'ha pogut obtenir la ubicació. Revisa els permisos.",
-  fetchError: "No s'ha pogut carregar el temps.", 
+  // La previsió d'un lloc no ha arribat i no n'hi ha cap de desada (ErrorBanner): per què, i un botó per tornar-ho a provar
+  loadError: {
+    title: "No s'ha pogut carregar el temps",
+    offline: "No hi ha connexió a internet. Es tornarà a provar tot sol quan en tornis a tenir.",
+    network: "No s'ha pogut connectar amb Open-Meteo, el servei d'on surten les dades. Comprova la connexió i torna-ho a provar.",
+    quota: "Open-Meteo, el servei d'on surten les dades, ha rebut massa consultes i les ha aturat una estona. Torna-ho a provar més tard.",
+    server: "Open-Meteo, el servei d'on surten les dades, no respon ara mateix. Sol durar pocs minuts.",
+    timeout: "La previsió ha trigat massa a arribar. La connexió sembla lenta.",
+    other: "No s'han pogut llegir les dades d'aquest lloc. S'ha notificat el problema.",
+    retry: "Torna-ho a provar",
+  },
   // Previsió desada quan no n'arriba cap de nova (OfflineSnapshotBanner)
   offlineSnapshot: {
     title: "Previsió desada",

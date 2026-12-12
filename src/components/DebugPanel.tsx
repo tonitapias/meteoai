@@ -337,7 +337,7 @@ const DebugPanel: React.FC<DebugPanelProps> = ({ weatherData, selectedRegionalMo
                         tone={snapshotSavedAt !== null ? 'warn' : 'ok'}
                     />
                     <Row label="AQI:" value={aqiAvailable ? 'OK' : 'none'} tone={aqiAvailable || !weatherData ? 'ok' : 'warn'} />
-                    <Row label="LOAD ERROR:" value={error ? 'YES' : 'NO'} tone={error ? 'bad' : 'ok'} />
+                    <Row label="LOAD ERROR:" value={error ? `YES (${error})` : 'NO'} tone={error ? 'bad' : 'ok'} />
                 </Section>
 
                 <Section title="LINKS">

@@ -1,72 +1,61 @@
 // src/components/ErrorBanner.tsx
-import { useMemo } from 'react';
-import { AlertCircle, WifiOff, ServerCrash, FileWarning } from 'lucide-react';
+// L'avís del tauler quan la previsió d'un lloc no ha arribat i no n'hi ha cap de desada (si n'hi ha, es mostra aquella:
+// vegeu OfflineSnapshotBanner). Diu per què, en l'idioma de l'app, i deixa tornar-ho a provar. Abans deia sempre
+// «Atenció · No s'ha pogut carregar el temps.» (el títol, en català en tots els idiomes), sense cap botó.
+import { useEffect } from 'react';
+import { AlertCircle, Hourglass, RefreshCw, ServerCrash, WifiOff, type LucideIcon } from 'lucide-react';
+import type { TranslationType } from '../translations';
+import { retriesWhenOnline, type LoadErrorKind } from '../utils/loadError';
 
 interface ErrorBannerProps {
-  message: string;
+  kind: LoadErrorKind;
+  text: TranslationType['loadError'];
+  /** Torna a demanar el lloc. Sense, no hi ha botó. */
+  onRetry?: () => void;
 }
 
-export default function ErrorBanner({ message }: ErrorBannerProps) {
-  
-  // --- SISTEMA DE SANITITZACIÓ D'ERRORS ---
-  // Analitza el missatge tècnic (lleig) i retorna un missatge d'usuari (amable)
-  // i una icona adequada al context.
-  const { safeMessage, Icon } = useMemo(() => {
-    const raw = message.toLowerCase();
+const ICONS: Record<LoadErrorKind, LucideIcon> = {
+  offline: WifiOff,
+  network: WifiOff,
+  timeout: WifiOff,
+  quota: Hourglass,
+  server: ServerCrash,
+  other: AlertCircle,
+};
 
-    // 1. Errors de Xarxa / Internet
-    if (raw.includes('fetch') || raw.includes('network') || raw.includes('failed to connect')) {
-      return { 
-        safeMessage: "No s'ha pogut connectar. Comprova la teva connexió a internet.",
-        Icon: WifiOff
-      };
-    }
+export default function ErrorBanner({ kind, text, onRetry }: ErrorBannerProps) {
+  const Icon = ICONS[kind] ?? AlertCircle;
+  const reason = text[kind] ?? text.other;
 
-    // 2. Errors de Servidor (500, 502, etc)
-    if (raw.includes('500') || raw.includes('server error') || raw.includes('upstream')) {
-      return { 
-        safeMessage: "El servidor meteorològic no respon temporalment. Torna-ho a provar en uns minuts.",
-        Icon: ServerCrash
-      };
-    }
-
-    // 3. Errors de Dades (JSON mal format, etc)
-    if (raw.includes('json') || raw.includes('syntax') || raw.includes('token') || raw.includes('parse')) {
-      return { 
-        safeMessage: "Error en processar les dades rebudes. S'ha notificat el problema.",
-        Icon: FileWarning
-      };
-    }
-
-    // 4. Timeouts (Lentitud)
-    if (raw.includes('timeout') || raw.includes('timed out') || raw.includes('abort')) {
-      return { 
-        safeMessage: "La petició ha trigat massa. La xarxa sembla lenta.",
-        Icon: WifiOff
-      };
-    }
-
-    // 5. Fallback (Si l'error és net o desconegut, el mostrem tal qual, 
-    // però netejant prefixos lletjos com 'Error:')
-    return { 
-      safeMessage: message.replace(/^Error:\s*/i, ''),
-      Icon: AlertCircle
-    };
-  }, [message]);
+  // Sense connexió (o una xarxa que ha fallat): quan torna, es torna a provar tot sol.
+  useEffect(() => {
+    if (!onRetry || !retriesWhenOnline(kind)) return;
+    window.addEventListener('online', onRetry);
+    return () => window.removeEventListener('online', onRetry);
+  }, [kind, onRetry]);
 
   return (
-    <div className="w-full p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-4 animate-in fade-in slide-in-from-top-4 duration-500 shadow-lg shadow-rose-900/5 select-none">
+    <div role="alert" className="w-full p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-4 animate-in fade-in slide-in-from-top-4 duration-500 shadow-lg shadow-rose-900/5">
       <div className="p-2 rounded-full bg-rose-500/10 text-rose-400 shrink-0">
-        <Icon className="w-5 h-5" />
+        <Icon className="w-5 h-5" aria-hidden="true" />
       </div>
-      
-      <div className="flex flex-col gap-1 pt-0.5">
+
+      <div className="flex flex-col gap-1 pt-0.5 min-w-0">
         <h3 className="text-sm font-bold text-rose-200 uppercase tracking-wider">
-            Atenció
+            {text.title}
         </h3>
         <p className="text-xs md:text-sm text-rose-300/80 font-medium leading-relaxed">
-            {safeMessage}
+            {reason}
         </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 self-start flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-100 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> {text.retry}
+          </button>
+        )}
       </div>
     </div>
   );
