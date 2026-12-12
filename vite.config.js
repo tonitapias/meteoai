@@ -77,7 +77,9 @@ export default defineConfig({
           // La gravació (@sentry/replay) es baixa més tard (vegeu utils/sentryReplay.ts). Ha de tenir bloc propi: un bloc
           // manual s'emporta tot el que importen els seus mòduls, i @sentry/browser la reexporta.
           if (/\/node_modules\/@sentry\/replay\//.test(id)) return 'sentry-replay';
-          if (/\/node_modules\/@sentry\//.test(id)) return 'vendor-sentry';
+          // Sentry, en un bloc sense «sentry» al nom: el bloc principal l'importa d'entrada, i un bloquejador de publicitat
+          // que filtri per aquesta paraula al camí (n'hi ha) deixaria l'app sense arrencar. Abans anava dins el principal.
+          if (/\/node_modules\/@sentry\//.test(id)) return 'vendor-errors';
           if (/\/node_modules\/(lucide-react|zod)\//.test(id)) return 'vendor-utils';
           if (/\/node_modules\/mapbox-gl\//.test(id)) return 'vendor-mapbox'; // el motor WebGL, només per al radar
           return undefined;
