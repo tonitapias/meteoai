@@ -55,7 +55,7 @@ export default defineConfig({
   base,
   
   build: {
-    sourcemap: true, //[cite: 3]
+    sourcemap: true,
     chunkSizeWarningLimit: 2000, // Ajustat a 2MB per silenciar l'avís del motor GIS WebGL
     rollupOptions: {
       output: {
@@ -93,7 +93,7 @@ export default defineConfig({
   },
 
   plugins: [
-    react(), //[cite: 3]
+    react(),
     thirdPartyLicenses(),
     VitePWA({
       // 'prompt' (no 'autoUpdate') + workbox.skipWaiting/clientsClaim a false:
@@ -126,52 +126,52 @@ export default defineConfig({
         navigateFallbackDenylist: [/\/third-party-licenses\.txt$/]
       },
       devOptions: {
-        enabled: true //[cite: 3]
+        enabled: true
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'favicon-96x96.png', 'maskable-icon.png'], //[cite: 3]
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'favicon-96x96.png', 'maskable-icon.png'],
       manifest: {
-        name: 'MeteoToni AI', //[cite: 3]
-        short_name: 'MeteoToni', //[cite: 3]
-        description: "Previsió del temps amb quatre models mundials, el model nacional de més detall on n'hi ha i un resum fet per IA.", //[cite: 3]
+        name: 'MeteoToni AI',
+        short_name: 'MeteoToni',
+        description: "Previsió del temps amb quatre models mundials, el model nacional de més detall on n'hi ha i un resum fet per IA.",
         lang: 'ca',
-        theme_color: '#05060A', //[cite: 3]
-        background_color: '#05060A', //[cite: 3]
-        display: 'standalone', //[cite: 3]
-        orientation: 'any', //[cite: 3]
+        theme_color: '#05060A',
+        background_color: '#05060A',
+        display: 'standalone',
+        orientation: 'any',
         scope: base,
         start_url: base,
         icons: [
           {
-            src: 'android-chrome-192x192.png', //[cite: 3]
-            sizes: '192x192', //[cite: 3]
-            type: 'image/png' //[cite: 3]
+            src: 'android-chrome-192x192.png',
+            sizes: '192x192',
+            type: 'image/png'
           },
           {
-            src: 'android-chrome-512x512.png', //[cite: 3]
-            sizes: '512x512', //[cite: 3]
-            type: 'image/png' //[cite: 3]
+            src: 'android-chrome-512x512.png',
+            sizes: '512x512',
+            type: 'image/png'
           },
           {
-             src: 'maskable-icon.png', //[cite: 3]
-             sizes: '512x512', //[cite: 3]
-             type: 'image/png', //[cite: 3]
-             purpose: 'maskable' //[cite: 3]
+             src: 'maskable-icon.png',
+             sizes: '512x512',
+             type: 'image/png',
+             purpose: 'maskable'
           }
         ],
         screenshots: [
           {
-            src: 'screenshot-mobile.png', //[cite: 3]
-            sizes: '600x1298', //[cite: 3]
-            type: 'image/png', //[cite: 3]
-            form_factor: 'narrow', //[cite: 3]
-            label: "El temps d'ara" //[cite: 3]
+            src: 'screenshot-mobile.png',
+            sizes: '600x1298',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: "El temps d'ara"
           },
           {
-            src: 'screenshot-desktop.png', //[cite: 3]
-            sizes: '1440x780', //[cite: 3]
-            type: 'image/png', //[cite: 3]
-            form_factor: 'wide', //[cite: 3]
-            label: "Pantalla d'inici" //[cite: 3]
+            src: 'screenshot-desktop.png',
+            sizes: '1440x780',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: "Pantalla d'inici"
           }
         ]
       }
@@ -179,8 +179,8 @@ export default defineConfig({
   ],
 
   test: {
-    globals: true, //[cite: 3]
-    environment: 'jsdom', //[cite: 3]
-    setupFiles: './src/test/setup.ts', //[cite: 3]
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
   }
 });
