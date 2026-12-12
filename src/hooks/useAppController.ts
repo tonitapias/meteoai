@@ -102,6 +102,7 @@ export function useAppController() {
           // Fusionem estats de Dades i UI, afegint 'favorites' per centralitzar la font de veritat
           weatherData: data.state.weatherData,
           aqiData: data.state.aqiData,
+          aqiPending: data.state.aqiPending,
           loading: data.state.loading,
           openingLink,
           sharedPlace,
@@ -163,7 +164,7 @@ export function useAppController() {
       },
       t
   }), [
-      data.state.weatherData, data.state.aqiData, data.state.loading, openingLink, sharedPlace, data.state.error,
+      data.state.weatherData, data.state.aqiData, data.state.aqiPending, data.state.loading, openingLink, sharedPlace, data.state.error,
       data.state.lightning, data.state.calculations, favorites, recents, addRecent, ui.state.notification, ui.state.now,
       data.actions.fetchWeatherByCoords, data.actions.refreshLoadedLocation, goHome,
       appActions.handleGetCurrentLocation, appActions.handleToggleFavorite, appActions.handleSharePlace,

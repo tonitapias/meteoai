@@ -114,6 +114,7 @@ export const DashboardModals = () => {
             {modals.showAqiModal && (
                 <AqiModal
                     aqiData={aqiData}
+                    pending={state.aqiPending}
                     onClose={() => actions.setShowAqiModal(false)}
                     lang={flags.lang}
                 />

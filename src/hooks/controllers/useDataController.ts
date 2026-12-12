@@ -60,6 +60,8 @@ export function useDataController({ lang, unit, now }: DataControllerProps) {
       weatherData,
       loadedPlace,
       aqiData,
+      // La qualitat de l'aire encara pot arribar (la previsió ja és a la pantalla): el giny diu «carregant», no «N/D».
+      aqiPending,
       loading,
       error,
       calculations: calculationsWithTheme,

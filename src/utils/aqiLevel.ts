@@ -17,10 +17,11 @@ export type AqiLevel = 'good' | 'fair' | 'moderate' | 'sensitive' | 'poor' | 've
 type SupportedLang = 'ca' | 'es' | 'en' | 'fr';
 
 // Diccionari Tàctic Local per a Risc Zero (Garanteix els 4 idiomes encara que falli l'i18n global)
-export const AQI_TRANSLATIONS: Record<SupportedLang, Record<'title' | 'nd' | AqiLevel, string>> = {
+export const AQI_TRANSLATIONS: Record<SupportedLang, Record<'title' | 'nd' | 'loading' | AqiLevel, string>> = {
     ca: {
         title: "QUALITAT AIRE",
         nd: "N/D",
+        loading: "CARREGANT…",
         good: "BONA",
         fair: "RAONABLE",
         moderate: "MODERADA",
@@ -33,6 +34,7 @@ export const AQI_TRANSLATIONS: Record<SupportedLang, Record<'title' | 'nd' | Aqi
     es: {
         title: "CALIDAD AIRE",
         nd: "N/D",
+        loading: "CARGANDO…",
         good: "BUENA",
         fair: "RAZONABLE",
         moderate: "MODERADA",
@@ -45,6 +47,7 @@ export const AQI_TRANSLATIONS: Record<SupportedLang, Record<'title' | 'nd' | Aqi
     en: {
         title: "AIR QUALITY",
         nd: "N/A",
+        loading: "LOADING…",
         good: "GOOD",
         fair: "FAIR",
         moderate: "MODERATE",
@@ -57,6 +60,7 @@ export const AQI_TRANSLATIONS: Record<SupportedLang, Record<'title' | 'nd' | Aqi
     fr: {
         title: "QUALITÉ AIR",
         nd: "N/D",
+        loading: "CHARGEMENT…",
         good: "BONNE",
         fair: "PASSABLE",
         moderate: "MODÉRÉE",
