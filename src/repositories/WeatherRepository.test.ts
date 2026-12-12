@@ -38,7 +38,7 @@ const globalResponse = (): FetchResult => ({
         daily: { time: ['2026-09-26'] }
     } as unknown as WeatherData,
     geoData: { city: 'Girona', country: 'ES' },
-    aqiData: null as unknown as AirQualityData
+    aqiPromise: Promise.resolve(null)
 });
 
 type WorkerFn = (base: ExtendedWeatherData) => Promise<ExtendedWeatherData>;
@@ -161,7 +161,7 @@ describe('WeatherRepository — barreja amb AIFS dels dies 4-7', () => {
                 daily: { time: [] }
             } as unknown as WeatherData,
             geoData: { city: 'Ciutat del Cap', country: 'ZA' },
-            aqiData: null as unknown as AirQualityData
+            aqiPromise: Promise.resolve(null)
         };
     };
 
@@ -367,5 +367,86 @@ describe('WeatherRepository — poda de previsions velles', () => {
         await expect(load(CAPE_TOWN, workerOk)).rejects.toThrow('Failed to fetch');
 
         expect(cacheService.pruneOldWeatherOnce).not.toHaveBeenCalled();
+    });
+});
+
+describe('WeatherRepository — la qualitat de l\'aire no fa esperar la previsió', () => {
+    const AQI = { current: { european_aqi: 31 } } as unknown as AirQualityData;
+    const CAPE_TOWN_KEY = `weather_${CAPE_TOWN.lat}_${CAPE_TOWN.lon}_C_ca`;
+    const withAqi = (aqiPromise: Promise<AirQualityData | null>) => async (): Promise<FetchResult> => ({ ...globalResponse(), aqiPromise });
+    const lateAqi = () => {
+        let deliver!: (value: AirQualityData | null) => void;
+        const promise = new Promise<AirQualityData | null>((resolve) => { deliver = resolve; });
+        return { promise, deliver };
+    };
+    const packetAqi = (call: number) => (vi.mocked(cacheService.set).mock.calls[call][1] as { aqi: unknown }).aqi;
+
+    beforeEach(() => {
+        store.clear();
+        vi.clearAllMocks();
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(T0);
+        vi.mocked(getRegionalHDData).mockResolvedValue({} as WeatherData);
+        vi.mocked(cacheService.findWeatherKeysNear).mockResolvedValue([]);
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('si ja ha arribat, va amb la previsió i es desa amb ella', async () => {
+        vi.mocked(fetchAllWeatherData).mockImplementation(withAqi(Promise.resolve(AQI)));
+
+        const result = await load(CAPE_TOWN, workerOk);
+
+        expect(result.aqi).toBe(AQI);
+        expect(result.aqiLate).toBeUndefined();
+        expect(packetAqi(0)).toBe(AQI);
+    });
+
+    it('si encara és en camí, la previsió surt sense; quan arriba, es lliura per aqiLate i completa el paquet desat', async () => {
+        const aqi = lateAqi();
+        vi.mocked(fetchAllWeatherData).mockImplementation(withAqi(aqi.promise));
+
+        const result = await load(CAPE_TOWN, workerOk);
+
+        expect(result.data.location).toMatchObject({ name: 'Girona' });
+        expect(result.aqi).toBeNull();
+        expect(result.aqiLate).toBeDefined();
+        expect(cacheService.set).toHaveBeenCalledTimes(1);
+        expect(packetAqi(0)).toBeNull();
+
+        aqi.deliver(AQI);
+        await expect(result.aqiLate).resolves.toBe(AQI);
+        await vi.waitFor(() => expect(cacheService.set).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(cacheService.set).mock.calls[1][0]).toBe(CAPE_TOWN_KEY);
+        expect(packetAqi(1)).toBe(AQI);
+        expect((vi.mocked(cacheService.set).mock.calls[1][1] as { weather: unknown }).weather).toBe(result.data);
+    });
+
+    it('si arriba tard i falla, aqiLate dona null i el paquet no es torna a desar', async () => {
+        const aqi = lateAqi();
+        vi.mocked(fetchAllWeatherData).mockImplementation(withAqi(aqi.promise));
+
+        const result = await load(CAPE_TOWN, workerOk);
+        aqi.deliver(null);
+
+        await expect(result.aqiLate).resolves.toBeNull();
+        await Promise.resolve();
+        expect(cacheService.set).toHaveBeenCalledTimes(1);
+    });
+
+    it('la que arriba tard no trepitja un paquet més nou del mateix lloc', async () => {
+        const first = lateAqi();
+        vi.mocked(fetchAllWeatherData).mockImplementation(withAqi(first.promise));
+        const old = await load(CAPE_TOWN, workerOk);
+
+        vi.setSystemTime(T0 + CACHE_TTL.WEATHER + 1000);
+        vi.mocked(fetchAllWeatherData).mockImplementation(withAqi(Promise.resolve(AQI)));
+        await load(CAPE_TOWN, workerOk);
+        expect(cacheService.set).toHaveBeenCalledTimes(2);
+
+        first.deliver({ current: { european_aqi: 99 } } as unknown as AirQualityData);
+        await old.aqiLate;
+        await Promise.resolve();
+        expect(cacheService.set).toHaveBeenCalledTimes(2);
+        expect((store.get(CAPE_TOWN_KEY)?.data as { aqi: unknown }).aqi).toBe(AQI);
     });
 });

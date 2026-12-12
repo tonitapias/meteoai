@@ -32,6 +32,11 @@ export interface WeatherRepositoryResponse {
     success: true;
     data: ExtendedWeatherData;
     aqi: AirQualityData | null;
+    /**
+     * La qualitat de l'aire encara no havia arribat quan la previsió ja era a punt: `aqi` és null i aquesta promesa en
+     * dona el valor quan arribi (null si falla; no falla mai). Ja la desa a la cache. Sense el camp, `aqi` és definitiu.
+     */
+    aqiLate?: Promise<AirQualityData | null>;
 }
 
 export interface WeatherRepositoryOptions {
@@ -70,6 +75,17 @@ const raceWithDeadline = async (network: Promise<WeatherRepositoryResponse>, wai
     }
 };
 
+// El valor d'una promesa si ja s'ha resolt, o PENDING. Promise.race atén les promeses en ordre: una de ja resolta passa
+// davant del Promise.resolve del costat.
+const PENDING = Symbol('pending');
+const valueIfSettled = <T>(promise: Promise<T>): Promise<T | typeof PENDING> =>
+    Promise.race([promise, Promise.resolve(PENDING)]);
+
+// L'últim paquet desat de cada clau en aquesta sessió: la qualitat de l'aire que arriba tard només completa el paquet
+// amb què ha sortit, no un de més nou del mateix lloc.
+let cacheWriteSeq = 0;
+const lastCacheWrite = new Map<string, number>();
+
 /**
  * Obté una previsió nova (API -> Regional Model Worker) i la desa a la cache.
  */
@@ -106,7 +122,7 @@ const fetchFreshWeather = async (
         })
         : Promise.resolve(null);
 
-    const [{ weatherRaw, geoData, aqiData: fetchedAqi }, regionalRaw] = await Promise.all([
+    const [{ weatherRaw, geoData, aqiPromise }, regionalRaw] = await Promise.all([
         fetchAllWeatherData(lat, lon, unit, lang, locationName, country),
         regionalPromise
     ]);
@@ -159,6 +175,12 @@ const fetchFreshWeather = async (
     // es marca perquè la cache només el reaprofiti uns minuts.
     const regionalMissing = shouldFetchRegional && !isRegionalModelActive(processedData.current?.source);
 
+    // 4b. Qualitat de l'aire: sol arribar abans que la previsió i va amb ella. Si encara no hi és, la previsió surt igual
+    // i la qualitat de l'aire la segueix (aqiLate).
+    const aqiNow = await valueIfSettled(aqiPromise);
+    const aqiPending = aqiNow === PENDING;
+    const fetchedAqi = aqiPending ? null : aqiNow;
+
     const packet: WeatherCachePacket = {
         weather: processedData,
         aqi: fetchedAqi,
@@ -166,16 +188,34 @@ const fetchFreshWeather = async (
     };
 
     // 5. Guardar a Cache
+    const writeId = ++cacheWriteSeq;
+    lastCacheWrite.set(cacheKey, writeId);
     await cacheService.set(cacheKey, packet).catch(console.error);
 
     // 5b. Un cop per sessió, s'esborren les previsions desades de fa més de 24 h (vegeu cacheService.pruneOldWeather).
     // Sense esperar-la: no endarrereix la resposta.
     cacheService.pruneOldWeatherOnce();
 
+    if (!aqiPending) {
+        return {
+            success: true,
+            data: processedData,
+            aqi: fetchedAqi
+        };
+    }
+
+    // 5c. Quan arriba, la qualitat de l'aire completa el paquet desat (si encara és el darrer d'aquest lloc).
+    void aqiPromise.then((lateAqi) => {
+        if (lateAqi && lastCacheWrite.get(cacheKey) === writeId) {
+            cacheService.set(cacheKey, { ...packet, aqi: lateAqi }).catch(console.error);
+        }
+    });
+
     return {
         success: true,
         data: processedData,
-        aqi: fetchedAqi
+        aqi: null,
+        aqiLate: aqiPromise
     };
 };
 

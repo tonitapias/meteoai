@@ -6,7 +6,7 @@ import type { AirQualityData } from '../types/weather';
 import { useRegionalModelWorker } from './useRegionalModelWorker';
 import { WeatherUnit } from '../utils/formatters';
 import { Language, TRANSLATIONS } from '../translations';
-import { WeatherRepository } from '../repositories/WeatherRepository';
+import { WeatherRepository, type WeatherRepositoryResponse } from '../repositories/WeatherRepository';
 import { SENTRY_TAGS, FETCH_ERROR_TYPES } from '../constants/errorConstants';
 import type { LoadedPlace, PlaceOrigin } from '../utils/placeLink';
 
@@ -21,6 +21,8 @@ export type WeatherFetchResult =
 export function useWeather(lang: Language, unit: WeatherUnit) {
   const [weatherData, setWeatherData] = useState<ExtendedWeatherData | null>(null);
   const [aqiData, setAqiData] = useState<AirQualityData | null>(null);
+  // La previsió a pantalla ja ha sortit, però la qualitat de l'aire encara és en camí (vegeu aqiLate a WeatherRepository).
+  const [aqiPending, setAqiPending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // El lloc de `weatherData` tal com s'ha demanat: coordenades exactes (les del GPS, no les d'una previsió desada d'un
@@ -49,6 +51,11 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
   // en curs, o si ha fallat, no hi ha res "carregat" que refrescar (i un refresc
   // en segon pla no pot trepitjar el requestId d'una càrrega de l'usuari).
   const loadedRef = useRef<{ lat: number; lon: number; name: string; country?: string; origin: PlaceOrigin; at: number } | null>(null);
+
+  // La resposta que hi ha a pantalla: la qualitat de l'aire que arriba tard només s'aplica si la seva previsió encara hi
+  // és. Ni una altra ubicació ni un refresc que ja ha portat la seva no es poden veure trepitjats per una de més vella;
+  // en canvi, si el refresc falla, la de la previsió que continua a pantalla sí que hi arriba.
+  const shownResponseRef = useRef<object | null>(null);
 
   // [FIX] Embolcallat en useCallback: sense això, cada render d'aquest hook
   // (p. ex. cada tick de rellotge de 60s que passa per useAppController)
@@ -87,11 +94,19 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
 
     // Amb una previsió desada a la pantalla (`offlineSnapshot`), "carregada" vol dir quan es va desar: així
     // useRefreshOnResume la torna a demanar en tornar la connexió, en tornar a l'app i amb el seu comprovador.
-    const applyResponse = (response: { data: ExtendedWeatherData; aqi: AirQualityData | null }) => {
+    const applyResponse = (response: WeatherRepositoryResponse) => {
+      const shown = {};
+      shownResponseRef.current = shown;
       setWeatherData(response.data);
       setAqiData(response.aqi);
+      setAqiPending(!!response.aqiLate);
       setLoadedPlace({ lat, lon, name: locationName, country, origin });
       loadedRef.current = { lat, lon, name: locationName, country, origin, at: response.data.offlineSnapshot?.savedAt ?? Date.now() };
+      response.aqiLate?.then((lateAqi) => {
+        if (shownResponseRef.current !== shown) return;
+        setAqiData(lateAqi);
+        setAqiPending(false);
+      });
     };
 
     try {
@@ -172,8 +187,10 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     requestIdRef.current++;
     loadedRef.current = null;
     lastFetchRef.current = null;
+    shownResponseRef.current = null;
     setWeatherData(null);
     setAqiData(null);
+    setAqiPending(false);
     setLoadedPlace(null);
     setError(null);
     setLoading(false);
@@ -183,6 +200,7 @@ export function useWeather(lang: Language, unit: WeatherUnit) {
     weatherData,
     loadedPlace,
     aqiData,
+    aqiPending,
     loading,
     error,
     fetchWeatherByCoords,

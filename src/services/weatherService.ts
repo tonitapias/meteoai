@@ -7,17 +7,19 @@ import type { WeatherUnit } from '../utils/formatters';
 import type { AirQualityData, WeatherData } from '../types/weather';
 import { SENTRY_TAGS } from '../constants/errorConstants';
 
-// Definim la interfície de resposta (Idèntica a l'anterior)
+// Definim la interfície de resposta
 export interface FetchResult {
   weatherRaw: WeatherData;
   geoData: GeocodeResult;
-  // null si l'API de qualitat de l'aire ha fallat: és un servidor a part i un giny secundari.
-  aqiData: AirQualityData | null;
+  // La qualitat de l'aire, encara en curs: la previsió no l'espera (vegeu fetchAllWeatherData). No falla mai: dona null
+  // si l'API de qualitat de l'aire falla, que és un servidor a part i un giny secundari.
+  aqiPromise: Promise<AirQualityData | null>;
 }
 
 /**
  * Servei d'Orquestració de Dades Meteorològiques.
- * Centralitza la lògica de demanar dades a Open-Meteo, Qualitat de l'Aire i Geocoding en paral·lel.
+ * Centralitza la lògica de demanar dades a Open-Meteo, Qualitat de l'Aire i Geocoding en paral·lel. Torna quan hi ha la
+ * previsió i el nom; la qualitat de l'aire, com a promesa a part.
  */
 export const fetchAllWeatherData = async (
   lat: number, 
@@ -34,6 +36,8 @@ export const fetchAllWeatherData = async (
       // La qualitat de l'aire ve d'un altre servidor d'Open-Meteo (air-quality-api): si falla, abans feia caure tot el
       // Promise.all i l'usuari es quedava sense previsió per un giny secundari. Ara es mostra la previsió sense aquest
       // giny (que ja sap pintar "sense dades"). L'error ja el reporta fetchWithRetry a Sentry.
+      // Tampoc no s'espera: amb el servidor lent, els reintents (3 i 8 s) feien esperar el tauler fins a ~40 s quan la
+      // previsió ja havia arribat. Va a part i WeatherRepository la fa servir si ja hi és o la passa després.
       const aqiPromise: Promise<AirQualityData | null> = getAirQualityData(lat, lon).catch(() => null);
       
       // 2. Lògica condicional per al nom de la ubicació
@@ -42,14 +46,13 @@ export const fetchAllWeatherData = async (
         ? reverseGeocode(lat, lon, lang)
         : Promise.resolve({ city: locationName || "Ubicació actual", country: country || "Local" });
 
-      // 3. Esperem que tot acabi (Promise.all)
-      const [weatherRaw, geoData, aqiData] = await Promise.all([
+      // 3. Esperem la previsió i el nom (la qualitat de l'aire continua pel seu compte)
+      const [weatherRaw, geoData] = await Promise.all([
         weatherPromise,
-        namePromise,
-        aqiPromise
+        namePromise
       ]);
 
-      return { weatherRaw, geoData, aqiData };
+      return { weatherRaw, geoData, aqiPromise };
 
   } catch (error) {
       // 4. Captura d'errors centralitzada al servei

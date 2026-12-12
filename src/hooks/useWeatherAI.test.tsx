@@ -453,3 +453,52 @@ describe("useWeatherAI — mentre la IA respon, l'esquelet (no el resum local)",
         expect(result.current.aiAnalysis?.text).toBe('segona');
     });
 });
+
+describe("useWeatherAI — la qualitat de l'aire en camí", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        generateAIPrediction.mockReset().mockReturnValue({ text: 'local', tips: [], alerts: [], confidence: 'x', confidenceLevel: 'high' });
+        getGeminiAnalysis.mockReset().mockResolvedValue(null);
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+    const AQI = { current: { european_aqi: 31 } };
+    type Props = { aqi: typeof AQI | null; settled: boolean };
+    const render = (initialProps: Props) => renderHook(
+        ({ aqi, settled }: Props) => useWeatherAI(WEATHER, aqi, 'ca', 'C', null, 3, null, null, true, settled),
+        { initialProps }
+    );
+
+    it("l'anàlisi l'espera i, si arriba aviat, se'n fa una de sola, amb l'aire", async () => {
+        const { rerender } = render({ aqi: null, settled: false });
+        await advance(600);
+        expect(getGeminiAnalysis).not.toHaveBeenCalled();
+
+        rerender({ aqi: AQI, settled: true });
+        await advance(600);
+        expect(getGeminiAnalysis).toHaveBeenCalledTimes(1);
+        expect(getGeminiAnalysis.mock.calls[0][3]).toBe(AQI);
+    });
+
+    it('si tarda massa, l\'anàlisi surt sense i es refà quan arriba', async () => {
+        const { rerender } = render({ aqi: null, settled: false });
+        await advance(2600);
+        expect(getGeminiAnalysis).toHaveBeenCalledTimes(1);
+        expect(getGeminiAnalysis.mock.calls[0][3]).toBeNull();
+
+        rerender({ aqi: AQI, settled: true });
+        await advance(600);
+        expect(getGeminiAnalysis).toHaveBeenCalledTimes(2);
+        expect(getGeminiAnalysis.mock.calls[1][3]).toBe(AQI);
+    });
+
+    it('si falla, no es fa cap anàlisi de més', async () => {
+        const { rerender } = render({ aqi: null, settled: false });
+        await advance(600);
+        rerender({ aqi: null, settled: true });
+        await advance(600);
+        await advance(5000);
+        expect(getGeminiAnalysis).toHaveBeenCalledTimes(1);
+    });
+});

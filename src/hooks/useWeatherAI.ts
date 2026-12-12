@@ -73,7 +73,10 @@ export function useWeatherAI(
     // La primera consulta de llamps d'aquesta ubicació ja ha acabat. Mentre no, l'anàlisi espera uns segons: si no,
     // en obrir l'app al costat d'una tempesta es feien dues crides a la IA (la primera sense llamps, que a més es
     // quedava a la cache com si no n'hi hagués).
-    lightningSettled: boolean = true
+    lightningSettled: boolean = true,
+    // La qualitat de l'aire ja ha arribat (o ha fallat). La previsió no l'espera (vegeu useWeather): si encara és en
+    // camí, l'anàlisi també espera uns segons, com amb els llamps, per no fer-ne una sense i una altra amb.
+    aqiSettled: boolean = true
 ) {
   const [aiAnalysis, setAiAnalysis] = useState<AIAnalysisState | null>(null);
   // startedKey: l'última anàlisi que ha arrencat de debò (és la que hi ha a la pantalla i no cal repetir-la).
@@ -193,13 +196,14 @@ export function useWeatherAI(
     // l'anterior, d'una altra consulta (text i insígnia inclosos).
     // Mentre no se sap si hi ha llamps, s'espera fins a 2,5 s (la consulta sol trigar ~1–1,5 s); quan arriba, l'efecte
     // es torna a executar i l'espera passa a 500 ms. Si tarda més, l'anàlisi surt igualment i es refà si hi ha llamps.
+    // La qualitat de l'aire en camí fa esperar igual; si tarda més, l'anàlisi es refà quan arriba (canvia aqiVal).
     const timer = setTimeout(() => {
       startedKey.current = currentKey;
       fetchAI();
-    }, lightningSettled ? 500 : 2500);
+    }, lightningSettled && aqiSettled ? 500 : 2500);
     return () => clearTimeout(timer);
 
-  }, [weatherData, aqiData, lang, unit, reliability, effectiveCode, effectiveCloudCover, lightning, lightningSettled]);
+  }, [weatherData, aqiData, lang, unit, reliability, effectiveCode, effectiveCloudCover, lightning, lightningSettled, aqiSettled]);
 
   return { aiAnalysis };
 }

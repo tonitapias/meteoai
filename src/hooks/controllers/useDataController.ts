@@ -20,7 +20,7 @@ interface DataControllerProps {
 
 export function useDataController({ lang, unit, now }: DataControllerProps) {
   // 1. Obtenció de Dades Pures
-  const { weatherData, loadedPlace, aqiData, loading, error, fetchWeatherByCoords, refreshLoadedLocation, getLastLoadedAt, clearWeather } = useWeather(lang, unit);
+  const { weatherData, loadedPlace, aqiData, aqiPending, loading, error, fetchWeatherByCoords, refreshLoadedLocation, getLastLoadedAt, clearWeather } = useWeather(lang, unit);
   const { getCoordinates } = useGeoLocation();
 
   // Sense això la previsió només es carregava en canviar d'ubicació i, amb l'app
@@ -41,7 +41,7 @@ export function useDataController({ lang, unit, now }: DataControllerProps) {
   const { lightning, settled: lightningSettled } = useLightningNearby(loc?.latitude, loc?.longitude);
 
   // 5. Intel·ligència (AI)
-  const { aiAnalysis } = useWeatherAI(weatherData, aqiData, lang, unit, calculations.reliability, calculations.effectiveWeatherCode, calculations.effectiveCloudCover, lightning, lightningSettled);
+  const { aiAnalysis } = useWeatherAI(weatherData, aqiData, lang, unit, calculations.reliability, calculations.effectiveWeatherCode, calculations.effectiveCloudCover, lightning, lightningSettled, !aqiPending);
 
   // Fusionem Theme dins de Calculations (com es feia abans) per consistència
   // Memoitzat com useWeatherCalculations: és state.calculations del context, i un objecte nou a cada render de l'App
