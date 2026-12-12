@@ -55,18 +55,34 @@ export default defineConfig({
   base,
   
   build: {
-    sourcemap: true, //[cite: 3]
+    sourcemap: true,
     chunkSizeWarningLimit: 2000, // Ajustat a 2MB per silenciar l'avís del motor GIS WebGL
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Separem les llibreries grans per optimitzar la càrrega i la persistència a la memòria cau
-          'vendor-react': ['react', 'react-dom'], //[cite: 3]
-          'vendor-utils': ['lucide-react', 'zod'], //[cite: 3]
-          'vendor-mapbox': ['mapbox-gl'] // NOU: Aïllament estratègic de la llibreria WebGL
-          // La temperatura en superfície (@openmeteo/weather-map-layer) NO va aquí: un bloc manual s'enduria l'ajudant
-          // de precàrrega de Vite i el bloc principal l'importaria d'entrada. Té el seu bloc per l'import dinàmic de
-          // hooks/radar/openMeteoLayerLib.ts.
+        // Separem les llibreries grans per optimitzar la càrrega i la persistència a la memòria cau: un desplegament
+        // només canvia el bloc principal, i qui ja té l'app no torna a baixar React, Sentry ni la resta.
+        // Una funció i no la llista {bloc: [paquets]}: amb la llista, 'react-dom/client' (el renderitzador, uns 175 KB)
+        // acabava al bloc principal i vendor-react feia 4 KB; i en afegir-hi Sentry, el seu bloc s'enduia 'react' i el
+        // jsx-runtime, i tots els blocs de l'app en depenien.
+        // La temperatura en superfície (@openmeteo/weather-map-layer) NO va aquí: un bloc manual s'enduria l'ajudant
+        // de precàrrega de Vite i el bloc principal l'importaria d'entrada. Té el seu bloc per l'import dinàmic de
+        // hooks/radar/openMeteoLayerLib.ts.
+        manualChunks(id) {
+          if (id.includes('commonjsHelpers')) return 'vendor-react';
+          // El mòdul que la importa ha d'anar amb ella: sol, Rollup el fondria al bloc principal, i aquest arrossegaria
+          // la gravació d'entrada.
+          if (id.includes('/src/utils/sentryReplay')) return 'sentry-replay';
+          if (!id.includes('/node_modules/')) return undefined;
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          // La gravació (@sentry/replay) es baixa més tard (vegeu utils/sentryReplay.ts). Ha de tenir bloc propi: un bloc
+          // manual s'emporta tot el que importen els seus mòduls, i @sentry/browser la reexporta.
+          if (/\/node_modules\/@sentry\/replay\//.test(id)) return 'sentry-replay';
+          // Sentry, en un bloc sense «sentry» al nom: el bloc principal l'importa d'entrada, i un bloquejador de publicitat
+          // que filtri per aquesta paraula al camí (n'hi ha) deixaria l'app sense arrencar. Abans anava dins el principal.
+          if (/\/node_modules\/@sentry\//.test(id)) return 'vendor-errors';
+          if (/\/node_modules\/(lucide-react|zod)\//.test(id)) return 'vendor-utils';
+          if (/\/node_modules\/mapbox-gl\//.test(id)) return 'vendor-mapbox'; // el motor WebGL, només per al radar
+          return undefined;
         }
       }
     }
@@ -79,7 +95,7 @@ export default defineConfig({
   },
 
   plugins: [
-    react(), //[cite: 3]
+    react(),
     thirdPartyLicenses(),
     VitePWA({
       // 'prompt' (no 'autoUpdate') + workbox.skipWaiting/clientsClaim a false:
@@ -112,52 +128,52 @@ export default defineConfig({
         navigateFallbackDenylist: [/\/third-party-licenses\.txt$/]
       },
       devOptions: {
-        enabled: true //[cite: 3]
+        enabled: true
       },
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'favicon-96x96.png', 'maskable-icon.png'], //[cite: 3]
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'favicon-96x96.png', 'maskable-icon.png'],
       manifest: {
-        name: 'MeteoToni AI', //[cite: 3]
-        short_name: 'MeteoToni', //[cite: 3]
-        description: "Previsió del temps amb cinc models mundials, el model nacional de més detall on n'hi ha i un resum fet per IA.", //[cite: 3]
+        name: 'MeteoToni AI',
+        short_name: 'MeteoToni',
+        description: "Previsió del temps amb quatre models mundials, el model nacional de més detall on n'hi ha i un resum fet per IA.",
         lang: 'ca',
-        theme_color: '#05060A', //[cite: 3]
-        background_color: '#05060A', //[cite: 3]
-        display: 'standalone', //[cite: 3]
-        orientation: 'any', //[cite: 3]
+        theme_color: '#05060A',
+        background_color: '#05060A',
+        display: 'standalone',
+        orientation: 'any',
         scope: base,
         start_url: base,
         icons: [
           {
-            src: 'android-chrome-192x192.png', //[cite: 3]
-            sizes: '192x192', //[cite: 3]
-            type: 'image/png' //[cite: 3]
+            src: 'android-chrome-192x192.png',
+            sizes: '192x192',
+            type: 'image/png'
           },
           {
-            src: 'android-chrome-512x512.png', //[cite: 3]
-            sizes: '512x512', //[cite: 3]
-            type: 'image/png' //[cite: 3]
+            src: 'android-chrome-512x512.png',
+            sizes: '512x512',
+            type: 'image/png'
           },
           {
-             src: 'maskable-icon.png', //[cite: 3]
-             sizes: '512x512', //[cite: 3]
-             type: 'image/png', //[cite: 3]
-             purpose: 'maskable' //[cite: 3]
+             src: 'maskable-icon.png',
+             sizes: '512x512',
+             type: 'image/png',
+             purpose: 'maskable'
           }
         ],
         screenshots: [
           {
-            src: 'screenshot-mobile.png', //[cite: 3]
-            sizes: '600x1298', //[cite: 3]
-            type: 'image/png', //[cite: 3]
-            form_factor: 'narrow', //[cite: 3]
-            label: "El temps d'ara" //[cite: 3]
+            src: 'screenshot-mobile.png',
+            sizes: '600x1298',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: "El temps d'ara"
           },
           {
-            src: 'screenshot-desktop.png', //[cite: 3]
-            sizes: '1440x780', //[cite: 3]
-            type: 'image/png', //[cite: 3]
-            form_factor: 'wide', //[cite: 3]
-            label: "Pantalla d'inici" //[cite: 3]
+            src: 'screenshot-desktop.png',
+            sizes: '1440x780',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: "Pantalla d'inici"
           }
         ]
       }
@@ -165,8 +181,8 @@ export default defineConfig({
   ],
 
   test: {
-    globals: true, //[cite: 3]
-    environment: 'jsdom', //[cite: 3]
-    setupFiles: './src/test/setup.ts', //[cite: 3]
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
   }
 });

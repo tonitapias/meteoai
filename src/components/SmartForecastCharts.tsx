@@ -287,6 +287,18 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
   const barWidth = Math.max(3, Math.min(16, stepX * 0.6));
   const everyLabel = width < 600 ? 4 : 3;
 
+  // El nom del dia, a la dreta de la línia de mitjanit; si no hi cap abans de l'escala de la dreta, a l'esquerra (abans
+  // quedava tallat a la vora: «dg. 1», «dim. 1»).
+  const dayLabelAt = (i: number) => {
+      const x = indexToX(i, points.length, dims);
+      const text = formatDayLabel(data[i].time, locale);
+      const textW = text.length * 11 * 0.6;
+      const onLeft = x + 5 + textW > width - PADDING_RIGHT;
+      const textX = onLeft ? x - 5 : x + 5;
+      return { x, text, textX, anchor: onLeft ? 'end' as const : 'start' as const, rect: monoTextRect(onLeft ? textX - textW : textX, paddingTop + 12, text, 11) };
+  };
+  const dayLabels = dayChanges.map(dayLabelAt);
+
   // Marques sobre la corba: la màxima, la mínima i el claudàtor del desacord màxim.
   const highPoint = annotations?.high && points[annotations.high.index]?.value !== null ? points[annotations.high.index] : null;
   const lowPoint = annotations?.low && points[annotations.low.index]?.value !== null ? points[annotations.low.index] : null;
@@ -300,8 +312,7 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
   // píndola i la corba.
   const pillLayout = (() => {
       if (!highPoint && !lowPoint) return null;
-      const obstacles: Rect[] = dayChanges.map(i =>
-          monoTextRect(indexToX(i, points.length, dims) + 5, paddingTop + 12, formatDayLabel(data[i].time, locale), 11));
+      const obstacles: Rect[] = dayLabels.map(d => d.rect);
       if (spreadBand && spreadX !== null && annotations?.spread) {
           obstacles.push({ l: spreadX - 4, r: spreadX + 4, t: spreadBand.top - 1, b: spreadBand.bottom + 1 });
           const labelW = annotations.spread.text.length * 11 * 0.6 + 4;
@@ -373,15 +384,12 @@ const SingleHourlyChart = memo(({ data, comparisonData, drawnModels, bandModels,
         })}
 
         {/* Canvi de dia: separador de mitjanit amb el nom del dia */}
-        {dayChanges.map(i => {
-          const x = indexToX(i, points.length, dims);
-          return (
-            <g key={`day-${i}`} data-testid="midnight-marker">
+        {dayLabels.map(({ x, text, textX, anchor }) => (
+            <g key={`day-${x}`} data-testid="midnight-marker">
               <line x1={x} y1={paddingTop} x2={x} y2={baselineY} stroke="rgba(148,163,184,0.4)" strokeWidth="1" strokeDasharray="3 4" />
-              <text x={x + 5} y={paddingTop + 12} fill="#94a3b8" fontSize="11" className="font-mono">{formatDayLabel(data[i].time, locale)}</text>
+              <text x={textX} y={paddingTop + 12} textAnchor={anchor} fill="#94a3b8" fontSize="11" className="font-mono">{text}</text>
             </g>
-          );
-        })}
+        ))}
 
         {/* Models: la banda entre el més alt i el més baix, i cada model en gris fi (o, al volum, un punt per model) */}
         {!isBars && paths.areaPath && <path d={paths.areaPath} fill={`url(#gradient-${layer})`} />}

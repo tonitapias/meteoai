@@ -4,6 +4,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import RadarModal from './RadarModal';
+import { TRANSLATIONS } from '../translations';
+
+// Els textos que veu l'usuari, en català (l'idioma per defecte del radar, src/i18n.ts).
+const CA = TRANSLATIONS.ca;
 
 vi.mock('./RadarMap', () => ({ default: () => <div data-testid="radar-map" /> }));
 vi.mock('./WindMap', () => ({ default: () => <div data-testid="wind-map" /> }));
@@ -52,7 +56,7 @@ describe('RadarModal: obrir i tancar sense bloquejar el frame', () => {
     // Sense l'entrada «radarLive» (p. ex. si una altra navegació l'ha substituïda), la creu tanca directament.
     window.history.replaceState(null, '');
 
-    const closeButtons = screen.getAllByRole('button', { name: 'closeWindow' });
+    const closeButtons = screen.getAllByRole('button', { name: CA.closeWindow });
     fireEvent.click(closeButtons[0]);
     fireEvent.click(closeButtons[1]);
     expect(screen.getByRole('dialog', { hidden: true })).toHaveClass('invisible');

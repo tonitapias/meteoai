@@ -19,6 +19,8 @@ export interface SkyStrings {
   titles: Record<NightTitle, string>;
   opens: string; closes: string;
   moonAllNight: string; moonRises: string; moonSets: string; moonBetween: string; moonAbsent: string;
+  /** La mateixa frase quan, a mitja nit, l'esdeveniment ja ha passat (abans deia «es pon a les 19:18» a les 02:00). */
+  moonRose: string; moonSet: string; moonWasBetween: string;
   midnightSun: string;
   roseAt: string; roseYesterdayAt: string; risesAt: string; risesTomorrowAt: string;
   setsAt: string; setsTomorrowAt: string;
@@ -47,6 +49,7 @@ export const SKY_TEXT: Readonly<Record<Language, SkyStrings>> = {
     opens: "S'obre a partir de les {t}.", closes: 'Es tapa a partir de les {t}.',
     moonAllNight: 'La lluna, al {p}%, hi és tota la nit.', moonRises: 'La lluna surt a les {t}.', moonSets: 'La lluna es pon a les {t}.',
     moonBetween: 'La lluna hi és de {a} a {b}.', moonAbsent: 'Sense lluna.',
+    moonRose: 'La lluna va sortir a les {t}.', moonSet: 'La lluna es va pondre a les {t}.', moonWasBetween: 'La lluna hi va ser de {a} a {b}.',
     midnightSun: 'Sol de mitjanit: avui no es fa fosc.',
     roseAt: 'Va sortir a les {t}', roseYesterdayAt: 'Va sortir ahir a les {t}', risesAt: 'Surt a les {t}', risesTomorrowAt: 'Surt demà a les {t}',
     setsAt: 'es pon a les {t}', setsTomorrowAt: 'es pon demà a les {t}',
@@ -73,6 +76,7 @@ export const SKY_TEXT: Readonly<Record<Language, SkyStrings>> = {
     opens: 'Se abre a partir de las {t}.', closes: 'Se cubre a partir de las {t}.',
     moonAllNight: 'La luna, al {p}%, está toda la noche.', moonRises: 'La luna sale a las {t}.', moonSets: 'La luna se pone a las {t}.',
     moonBetween: 'La luna está de {a} a {b}.', moonAbsent: 'Sin luna.',
+    moonRose: 'La luna salió a las {t}.', moonSet: 'La luna se puso a las {t}.', moonWasBetween: 'La luna estuvo de {a} a {b}.',
     midnightSun: 'Sol de medianoche: hoy no oscurece.',
     roseAt: 'Salió a las {t}', roseYesterdayAt: 'Salió ayer a las {t}', risesAt: 'Sale a las {t}', risesTomorrowAt: 'Sale mañana a las {t}',
     setsAt: 'se pone a las {t}', setsTomorrowAt: 'se pone mañana a las {t}',
@@ -99,6 +103,7 @@ export const SKY_TEXT: Readonly<Record<Language, SkyStrings>> = {
     opens: 'Clearing from {t}.', closes: 'Clouding over from {t}.',
     moonAllNight: 'The moon, {p}% lit, is up all night.', moonRises: 'Moonrise at {t}.', moonSets: 'Moonset at {t}.',
     moonBetween: 'The moon is up from {a} to {b}.', moonAbsent: 'No moon.',
+    moonRose: 'The moon rose at {t}.', moonSet: 'The moon set at {t}.', moonWasBetween: 'The moon was up from {a} to {b}.',
     midnightSun: 'Midnight sun: no darkness today.',
     roseAt: 'Rose at {t}', roseYesterdayAt: 'Rose yesterday at {t}', risesAt: 'Rises at {t}', risesTomorrowAt: 'Rises tomorrow at {t}',
     setsAt: 'sets at {t}', setsTomorrowAt: 'sets tomorrow at {t}',
@@ -125,6 +130,7 @@ export const SKY_TEXT: Readonly<Record<Language, SkyStrings>> = {
     opens: 'Dégagement à partir de {t}.', closes: 'Se couvre à partir de {t}.',
     moonAllNight: 'La lune, éclairée à {p}%, est là toute la nuit.', moonRises: 'Lever de la lune à {t}.', moonSets: 'Coucher de la lune à {t}.',
     moonBetween: 'La lune est là de {a} à {b}.', moonAbsent: 'Pas de lune.',
+    moonRose: "La lune s'est levée à {t}.", moonSet: "La lune s'est couchée à {t}.", moonWasBetween: 'La lune était là de {a} à {b}.',
     midnightSun: "Soleil de minuit : pas de nuit aujourd'hui.",
     roseAt: 'Levée à {t}', roseYesterdayAt: 'Levée hier à {t}', risesAt: 'Se lève à {t}', risesTomorrowAt: 'Se lève demain à {t}',
     setsAt: 'se couche à {t}', setsTomorrowAt: 'se couche demain à {t}',

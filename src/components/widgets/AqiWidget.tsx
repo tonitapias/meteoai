@@ -36,7 +36,7 @@ const FAMILY_SHADOW: Record<AqiColorFamily, string> = {
 
 const SEGMENTS = 20;
 
-export const AqiWidget = ({ data, lang }: WidgetProps) => {
+export const AqiWidget = ({ data, lang, pending = false }: WidgetProps) => {
     const t = getTrans(lang);
     const safeLang = getAqiSafeLang(lang);
     const tLocal = AQI_TRANSLATIONS[safeLang];
@@ -48,10 +48,12 @@ export const AqiWidget = ({ data, lang }: WidgetProps) => {
     const aqiData = extractAqiData(data);
     const level = aqiData ? getAqiLevel(aqiData) : null;
     const levelColor = aqiData && level ? getAqiLevelColor(level, aqiData.type) : AQI_NO_DATA_COLOR;
-    const label = level ? tLocal[level] : tLocal.nd;
-    const barMax = AQI_SCALE_MAX[aqiData?.type ?? 'EAQI'];
     const displayValue = aqiData ? Math.round(aqiData.value) : null;
     const hasValidData = displayValue !== null;
+    // Les dades encara poden arribar (la previsió es mostra sense esperar-les): «carregant», no «N/D» ni el núvol ratllat.
+    const loading = pending && !hasValidData;
+    const label = level ? tLocal[level] : loading ? tLocal.loading : tLocal.nd;
+    const barMax = AQI_SCALE_MAX[aqiData?.type ?? 'EAQI'];
 
     // Alerta tàctica (el llum parpelleja): el nivell dolent o pitjor de cada escala
     const isAlert = level !== null && isAqiAlertLevel(level);
@@ -72,7 +74,9 @@ export const AqiWidget = ({ data, lang }: WidgetProps) => {
             <div className="flex items-center gap-6 z-10 md:flex-[3] md:min-w-0">
                 {/* Contenidor Icona */}
                 <div className={`relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center rounded-xl border shadow-inner group z-10 transition-colors duration-500 ${hasValidData ? 'bg-[#0f111a]/80 border-white/10' : 'bg-slate-800/40 border-slate-700/50'}`}>
-                    {!hasValidData ? (
+                    {loading ? (
+                        <Wind data-testid="aqi-loading" className="w-8 h-8 sm:w-10 sm:h-10 text-slate-500" />
+                    ) : !hasValidData ? (
                         <CloudOff className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400 opacity-80" />
                     ) : (
                         <Wind className={`w-8 h-8 sm:w-10 sm:h-10 ${levelColor.text} transition-colors duration-500 filter drop-shadow-[0_0_8px_currentColor]`} />

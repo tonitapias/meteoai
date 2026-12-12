@@ -76,6 +76,31 @@ describe('NightPanel — la lluna', () => {
     expect(container.textContent).toMatch(/Surt a les 16:1\d · es pon demà a les 07:4\d/);
   });
 
+  // Nit de l'11 al 12/12/2026: la lluna creixent (8%) es pon a les 19:18; la del dia 12, a les 20:20.
+  it('a mitja nit, la posta d\'aquesta nit ja ha passat: en passat, i la fila dona la pròxima', () => {
+    const { container } = renderPanel({ nowMs: Date.parse('2026-12-12T01:00:00Z'), daySky: null });
+    expect(screen.getByText('La lluna es va pondre a les 19:18.')).toBeTruthy();
+    expect(container.textContent).not.toContain('La lluna es pon a les 19:18');
+    expect(container.textContent).toMatch(/Surt a les 10:5\d · es pon a les 20:20/);
+  });
+
+  it('abans de la posta d\'aquesta nit, en present', () => {
+    renderPanel({ nowMs: Date.parse('2026-12-11T17:30:00Z'), daySky: null });
+    expect(screen.getByText('La lluna es pon a les 19:18.')).toBeTruthy();
+  });
+
+  it('el passat també en els altres idiomes', () => {
+    const at = { nowMs: Date.parse('2026-12-12T01:00:00Z'), daySky: null };
+    const { unmount } = renderPanel({ ...at, lang: 'es' });
+    expect(screen.getByText('La luna se puso a las 19:18.')).toBeTruthy();
+    unmount();
+    const en = renderPanel({ ...at, lang: 'en' });
+    expect(screen.getByText('The moon set at 19:18.')).toBeTruthy();
+    en.unmount();
+    renderPanel({ ...at, lang: 'fr' });
+    expect(screen.getByText("La lune s'est couchée à 19:18.")).toBeTruthy();
+  });
+
   it('la fila de la lluna obre el modal Fase lunar', () => {
     const onOpenMoon = vi.fn();
     renderPanel({ onOpenMoon, moonLabel: 'Fase lunar, Gibosa Creixent · Detall' });

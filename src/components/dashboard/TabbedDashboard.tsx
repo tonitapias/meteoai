@@ -299,6 +299,7 @@ const useWidgetGridProps = () => {
     const { calculations } = state;
     return {
         aqiData: state.aqiData,
+        aqiPending: state.aqiPending,
         lang: flags.lang,
         unit: flags.unit,
         freezingLevel: calculations.currentFreezingLevel ?? null,

@@ -80,3 +80,35 @@ describe("AqiModal — escala a l'eix vertical del gràfic de 48 h", () => {
         expect([...container.querySelectorAll('[data-tick]')].map(s => s.textContent)).toEqual(['20', '40', '60', '80']);
     });
 });
+
+// La previsió ja no espera la qualitat de l'aire: mentre encara pot arribar, «carregant» (abans «N/D» i el núvol ratllat,
+// com si no n'hi hagués); si no arriba, «N/D» com sempre; i quan arriba, el nivell.
+describe('AqiWidget i AqiModal — mentre la qualitat de l\'aire arriba', () => {
+    it('el giny diu «carregant» mentre és pendent, i «N/D» si no n\'hi ha', () => {
+        const { rerender } = render(<AqiWidget data={undefined} lang="ca" pending />);
+        expect(screen.getByText('CARREGANT…')).toBeTruthy();
+        expect(screen.queryByText('N/D')).toBeNull();
+        expect(screen.getByTestId('aqi-loading')).toBeTruthy();
+        rerender(<AqiWidget data={undefined} lang="ca" pending={false} />);
+        expect(screen.getByText('N/D')).toBeTruthy();
+        expect(screen.queryByTestId('aqi-loading')).toBeNull();
+        rerender(<AqiWidget data={CURRENT} lang="ca" pending={false} />);
+        expect(screen.getByText('MODERADA')).toBeTruthy();
+    });
+
+    it('en els altres idiomes', () => {
+        for (const [lang, text] of [['es', 'CARGANDO…'], ['en', 'LOADING…'], ['fr', 'CHARGEMENT…']] as const) {
+            const { unmount } = render(<AqiWidget data={undefined} lang={lang} pending />);
+            expect(screen.getByText(text)).toBeTruthy();
+            unmount();
+        }
+    });
+
+    it('el modal també: «carregant les dades», no «sense dades suficients»', () => {
+        const { rerender } = render(<AqiModal aqiData={null} onClose={() => {}} lang="ca" pending />);
+        expect(screen.getByText('CARREGANT LES DADES…')).toBeTruthy();
+        expect(screen.queryByText('SENSE DADES SUFICIENTS')).toBeNull();
+        rerender(<AqiModal aqiData={null} onClose={() => {}} lang="ca" pending={false} />);
+        expect(screen.getByText('SENSE DADES SUFICIENTS')).toBeTruthy();
+    });
+});

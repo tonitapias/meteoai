@@ -1,20 +1,20 @@
 // src/hooks/useI18nLanguageSync.test.ts
 import { describe, it, expect, afterEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
-import i18n from '../i18n';
+import { renderHook } from '@testing-library/react';
+import { changeLanguage, getLanguage, translate } from '../i18n';
+import { TRANSLATIONS, type Language } from '../translations';
 import { useI18nLanguageSync } from './useI18nLanguageSync';
-import type { Language } from '../translations';
 
 describe('useI18nLanguageSync', () => {
-    afterEach(async () => { await i18n.changeLanguage('ca'); });
+    afterEach(() => { changeLanguage('ca'); });
 
-    it("i18next (radar, mapa de vent) pren l'idioma triat a l'app, i el segueix quan canvia", async () => {
-        await i18n.changeLanguage('en'); // p. ex. el que ha detectat del navegador
+    it("les cadenes del radar prenen l'idioma triat a l'app, i el segueixen quan canvia", () => {
+        changeLanguage('en'); // p. ex. un idioma d'abans
         const { rerender } = renderHook(({ lang }: { lang: Language }) => useI18nLanguageSync(lang), { initialProps: { lang: 'ca' as Language } });
-        await waitFor(() => expect(i18n.language).toBe('ca'));
-        expect(i18n.t('movedAction')).toBe(i18n.getResource('ca', 'translation', 'movedAction'));
+        expect(getLanguage()).toBe('ca');
+        expect(translate(getLanguage(), 'movedAction')).toBe(TRANSLATIONS.ca.movedAction);
 
         rerender({ lang: 'fr' });
-        await waitFor(() => expect(i18n.language).toBe('fr'));
+        expect(getLanguage()).toBe('fr');
     });
 });

@@ -60,6 +60,8 @@ const WidgetCard = ({ children, label, cols = 1, fullRow = false, onClick, onInt
 export interface DetailWidgetsGridProps {
   weatherData: ExtendedWeatherData;
   aqiData: Record<string, unknown> | null;
+  /** La qualitat de l'aire encara pot arribar: el giny diu «carregant», no «N/D». */
+  aqiPending?: boolean;
   lang: Language;
   unit: WeatherUnit;
   freezingLevel: number | null;
@@ -87,7 +89,7 @@ export interface DetailWidgetsGridProps {
   className?: string;
 }
 
-export default function DetailWidgetsGrid({ weatherData, aqiData, lang, unit, freezingLevel, snowInversion = false, chartDataFull, onShowStormModal, onShowAqiModal, onShowUvModal, onShowPressureModal, onShowComfortModal, onShowVisibilityModal, onShowCloudLayersModal, onShowSnowLevelModal, onShowWindModal, onShowTemperatureModal, effectiveCode = null, ids = ALL_DETAIL_WIDGETS, className = DEFAULT_GRID_CLASS }: DetailWidgetsGridProps) {
+export default function DetailWidgetsGrid({ weatherData, aqiData, aqiPending = false, lang, unit, freezingLevel, snowInversion = false, chartDataFull, onShowStormModal, onShowAqiModal, onShowUvModal, onShowPressureModal, onShowComfortModal, onShowVisibilityModal, onShowCloudLayersModal, onShowSnowLevelModal, onShowWindModal, onShowTemperatureModal, effectiveCode = null, ids = ALL_DETAIL_WIDGETS, className = DEFAULT_GRID_CLASS }: DetailWidgetsGridProps) {
   const { current, hourly } = weatherData;
 
   const showSnowWidget = typeof freezingLevel === 'number' && freezingLevel < WEATHER_THRESHOLDS.DEFAULTS.MAX_DISPLAY_SNOW_LEVEL;
@@ -212,7 +214,7 @@ export default function DetailWidgetsGrid({ weatherData, aqiData, lang, unit, fr
       case 'aqi':
         return (
           <WidgetCard key={id} cols={2} onClick={onShowAqiModal} label={cardLabel({ id, current: aqiData?.current })}>
-              <AqiWidget data={aqiData?.current as Record<string, unknown> | undefined} lang={lang} />
+              <AqiWidget data={aqiData?.current as Record<string, unknown> | undefined} lang={lang} pending={aqiPending} />
           </WidgetCard>
         );
       case 'snowLevel':

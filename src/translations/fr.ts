@@ -248,7 +248,8 @@ export const fr = {
   tabs: {
     label: "Sections météo",
     now: "Actuel",
-    forecast: "Prévisions",
+    // Au singulier : «Prévisions» ne tenait pas dans l'onglet à 320 et à 360 px (les quatre onglets ont la même largeur).
+    forecast: "Prévision",
     detail: "Détails",
     sky: "Ciel",
     radar: "Radar",
@@ -305,7 +306,7 @@ export const fr = {
   
   welcome: {
     headline: "La météo là où vous êtes, vue de plus près.",
-    subtitle: "Nous comparons cinq modèles mondiaux et, là où il existe, le modèle national le plus détaillé (de 1 à 5 km selon le modèle). Une IA vous en résume l'essentiel.",
+    subtitle: "Nous comparons quatre modèles mondiaux et, là où il existe, le modèle national le plus détaillé (de 1 à 5 km selon le modèle). Une IA vous en résume l'essentiel.",
     locate: "Utiliser ma position",
     locating: "Recherche de votre position…",
     locatingSlow: "Cela prend du temps… Vous pouvez aussi rechercher un lieu.",
@@ -358,13 +359,12 @@ export const fr = {
     subtitle: "D'où vient la prévision que vous voyez",
     intro: "Aucun modèle météo ne voit juste à tous les coups, et le relief, la côte ou une vallée peuvent faire beaucoup varier le temps en quelques kilomètres. C'est pourquoi l'app ne se fie jamais à une seule source :",
     step1Title: "Modèles globaux",
-    step1Badge: "5 sources mondiales",
-    step1Text: "Ils simulent l'atmosphère de toute la planète et prévoient les 7 prochains jours partout dans le monde. L'app les compare : quand ils concordent, la prévision est plus fiable ; quand ils divergent, elle vous l'indique par le niveau d'accord entre modèles et la plage probable de température. Du 4e au 7e jour, la température est combinée avec AIFS, le modèle d'intelligence artificielle de l'ECMWF. Pour voir ce que dit chaque modèle séparément, l'onglet Prévisions affiche leurs graphiques heure par heure.",
+    step1Badge: "4 modèles mondiaux",
+    step1Text: "Ils simulent l'atmosphère de toute la planète et prévoient les 7 prochains jours partout dans le monde. L'app les compare : quand ils concordent, la prévision est plus fiable ; quand ils divergent, elle vous l'indique par le niveau d'accord entre modèles et la plage probable de température. Du 4e au 7e jour, la température est combinée avec AIFS, le modèle d'intelligence artificielle de l'ECMWF. Là où aucun modèle national n'arrive, la prévision principale est le Best Match d'Open-Meteo, qui choisit pour chaque lieu les modèles qui y fonctionnent le mieux. Pour voir ce que dit chaque modèle séparément, l'onglet Prévisions affiche leurs graphiques heure par heure.",
     modelEcmwf: "ECMWF (européen)",
     modelAifs: "AIFS (IA de l'ECMWF)",
     modelGfs: "GFS (États-Unis)",
     modelIcon: "ICON (allemand)",
-    modelBestMatch: "Best Match (Open-Meteo)",
     step2Title: "Modèle haute résolution",
     step2Badge: "14 modèles nationaux",
     step2Text: "Les montagnes, les vallées et la côte modifient le vent, la température et la pluie d'un endroit à l'autre. Selon votre position, l'app choisit d'elle-même le modèle national de plus haute résolution qui couvre votre zone, avec une maille de 1 à 5 km, pour voir votre commune ou votre vallée plus en détail. Il couvre les premiers jours ; ensuite, la prévision continue avec les modèles globaux. Dans l'onglet Prévisions, « Ce que voit la haute résolution » vous dit en quoi il s'écarte des modèles globaux (température, vent, rafales ou pluie) et quand.",

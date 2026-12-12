@@ -21,6 +21,8 @@ interface AqiModalProps {
   aqiData: AirQualityData | null;
   onClose: () => void;
   lang?: Language;
+  /** Les dades encara poden arribar (la previsió es mostra sense esperar-les): «carregant», no «sense dades». */
+  pending?: boolean;
 }
 
 // Igual que a StormModal: l'EAQI horari només té sentit a curt termini — una finestra
@@ -29,7 +31,7 @@ const WINDOW_HOURS = 48;
 
 const T: Record<Language, Record<string, string>> = {
   ca: {
-    title: "QUALITAT DE L'AIRE", subtitle: 'Observatori Atmosfèric', noData: 'SENSE DADES SUFICIENTS',
+    title: "QUALITAT DE L'AIRE", subtitle: 'Observatori Atmosfèric', noData: 'SENSE DADES SUFICIENTS', loading: 'CARREGANT LES DADES…',
     aqiNow: 'Índex Actual', evolution: 'Evolució', scrubHint: 'Toca o arrossega per explorar',
     pollutants: 'Desglossament de Contaminants', pollen: 'Pol·len i Pols', now: 'ARA', hoursShort: 'h',
     maxAqi24: 'Màx. Índex 24h', maxAqi48: 'Màx. Índex 48h', unknown: 'Desconegut',
@@ -40,7 +42,7 @@ const T: Record<Language, Record<string, string>> = {
     mugwort_pollen: 'Artemisa', olive_pollen: 'Olivera', ragweed_pollen: 'Ambrosia',
   },
   es: {
-    title: 'CALIDAD DEL AIRE', subtitle: 'Observatorio Atmosférico', noData: 'DATOS INSUFICIENTES',
+    title: 'CALIDAD DEL AIRE', subtitle: 'Observatorio Atmosférico', noData: 'DATOS INSUFICIENTES', loading: 'CARGANDO LOS DATOS…',
     aqiNow: 'Índice Actual', evolution: 'Evolución', scrubHint: 'Toca o arrastra para explorar',
     pollutants: 'Desglose de Contaminantes', pollen: 'Polen y Polvo', now: 'AHORA', hoursShort: 'h',
     maxAqi24: 'Máx. Índice 24h', maxAqi48: 'Máx. Índice 48h', unknown: 'Desconocido',
@@ -51,7 +53,7 @@ const T: Record<Language, Record<string, string>> = {
     mugwort_pollen: 'Artemisa', olive_pollen: 'Olivo', ragweed_pollen: 'Ambrosía',
   },
   en: {
-    title: 'AIR QUALITY', subtitle: 'Atmospheric Observatory', noData: 'INSUFFICIENT DATA',
+    title: 'AIR QUALITY', subtitle: 'Atmospheric Observatory', noData: 'INSUFFICIENT DATA', loading: 'LOADING DATA…',
     aqiNow: 'Current Index', evolution: 'Evolution', scrubHint: 'Tap or drag to explore',
     pollutants: 'Pollutant Breakdown', pollen: 'Pollen & Dust', now: 'NOW', hoursShort: 'h',
     maxAqi24: 'Max Index 24h', maxAqi48: 'Max Index 48h', unknown: 'Unknown',
@@ -62,7 +64,7 @@ const T: Record<Language, Record<string, string>> = {
     mugwort_pollen: 'Mugwort', olive_pollen: 'Olive', ragweed_pollen: 'Ragweed',
   },
   fr: {
-    title: "QUALITÉ DE L'AIR", subtitle: 'Observatoire Atmosphérique', noData: 'DONNÉES INSUFFISANTES',
+    title: "QUALITÉ DE L'AIR", subtitle: 'Observatoire Atmosphérique', noData: 'DONNÉES INSUFFISANTES', loading: 'CHARGEMENT DES DONNÉES…',
     aqiNow: 'Indice Actuel', evolution: 'Évolution', scrubHint: 'Touchez ou glissez pour explorer',
     pollutants: 'Détail des Polluants', pollen: 'Pollen et Poussière', now: 'MAINTENANT', hoursShort: 'h',
     maxAqi24: 'Max Indice 24h', maxAqi48: 'Max Indice 48h', unknown: 'Inconnu',
@@ -117,7 +119,7 @@ const EAQI_GUIDES = (['fair', 'poor', 'very_poor'] as const).map(level => {
 
 const CHART_W = 400, CHART_H = 160, TOP_Y = 12, BOTTOM_Y = 140;
 
-export default function AqiModal({ aqiData, onClose, lang = 'ca' }: AqiModalProps) {
+export default function AqiModal({ aqiData, onClose, lang = 'ca', pending = false }: AqiModalProps) {
   const safeLang: Language = T[lang] ? lang : 'ca';
   const t = T[safeLang];
 
@@ -309,8 +311,8 @@ export default function AqiModal({ aqiData, onClose, lang = 'ca' }: AqiModalProp
 
         {!hasData ? (
           <div className="flex-1 flex flex-col items-center justify-center text-slate-400 font-bold uppercase tracking-widest text-sm p-8 text-center gap-3">
-            <CloudOff className="w-10 h-10 text-slate-600" />
-            {t.noData}
+            {pending ? <Wind className="w-10 h-10 text-slate-600" /> : <CloudOff className="w-10 h-10 text-slate-600" />}
+            {pending ? t.loading : t.noData}
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain aqi-scrollbar relative z-10 p-4 md:p-6 space-y-6">

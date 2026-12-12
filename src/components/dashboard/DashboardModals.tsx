@@ -38,7 +38,7 @@ export const DashboardModals = () => {
     const modals = useModals();
     const { weatherData, aqiData, calculations, sharedPlace } = state;
 
-    // L'idioma d'i18next (radar) ja el sincronitza useAppController des de l'arrencada (useI18nLanguageSync).
+    // L'idioma del radar (src/i18n.ts) ja el sincronitza useAppController des de l'arrencada (useI18nLanguageSync).
 
     // «Configuració» no depèn de cap previsió: s'obre també mentre se'n carrega una.
     const settingsSheet = modals.showSettings && (
@@ -114,6 +114,7 @@ export const DashboardModals = () => {
             {modals.showAqiModal && (
                 <AqiModal
                     aqiData={aqiData}
+                    pending={state.aqiPending}
                     onClose={() => actions.setShowAqiModal(false)}
                     lang={flags.lang}
                 />

@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, CloudRain, Snowflake, Thermometer, Zap } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../../i18n';
 import { RAIN_OVER_TEMP_LEGEND_COLORS, SURFACE_TEMP_LEGEND_TICKS, surfaceTempLegendGradient } from '../../utils/surfaceTemperature';
 
 // Masses d'aire en superfície: la paleta absoluta de temperatures de l'app, contínua (utils/surfaceTemperature.ts).

@@ -84,7 +84,9 @@ const dateKeyOf = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${p
 
 // Columnes de cada fila. Mòbil: dia, icona, pluja, mín, màx (i la franja a sota, a tota l'amplada).
 // A partir de 768 px: dia, icona, pluja, franja, mín, màx. Literals perquè Tailwind les detecti.
-const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_24px_44px_28px_30px] gap-x-2.5 md:grid-cols-[116px_26px_52px_minmax(0,1fr)_30px_34px] md:gap-x-3';
+// Per sota de 360 px, la pluja (fins a «100%», 29 px) i els espais s'estrenyen i el nom baixa a 14 px: a 320 px el nom
+// només tenia 67 px i tallava «Diume…», «Divend…», «Miérco…», «Wedne…» i «Aujourd'…».
+const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_24px_34px_28px_30px] gap-x-2 min-[360px]:grid-cols-[minmax(0,1fr)_24px_44px_28px_30px] min-[360px]:gap-x-2.5 md:grid-cols-[116px_26px_52px_minmax(0,1fr)_30px_34px] md:gap-x-3';
 const ROW_PAD = 'px-4 sm:px-5 md:px-6';
 
 const Ruler = () => (
@@ -253,8 +255,8 @@ const ForecastSection = memo(function ForecastSection({
                 aria-label={dayAria(`${label} ${day.dateNum}`, day.minTempLabel, day.maxTempLabel, prob !== null ? `${Math.round(prob)} %` : '--', day.snowDay)}
                 className={`${ROW_GRID} gap-y-2.5 items-center w-full text-left ${ROW_PAD} py-3 md:py-0 md:h-[62px] border-t border-white/[0.06] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:bg-white/[0.05] focus-visible:shadow-[inset_0_0_0_2px_rgba(34,211,238,0.5)] ${isToday ? 'bg-white/[0.03]' : ''}`}
               >
-                <span className="flex items-baseline gap-2 min-w-0 whitespace-nowrap">
-                  <span className="truncate text-[15px] font-semibold text-slate-100">{label}</span>
+                <span className="flex items-baseline gap-1.5 min-[360px]:gap-2 min-w-0 whitespace-nowrap">
+                  <span className="truncate text-[14px] min-[360px]:text-[15px] font-semibold text-slate-100">{label}</span>
                   <span className="font-mono text-[11px] text-slate-400 tabular-nums">{day.dateNum}</span>
                 </span>
 

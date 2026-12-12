@@ -1,7 +1,7 @@
 // src/components/WindMap.tsx
 import { useState, useEffect } from 'react';
 import { Wind, Activity, AlertTriangle, RefreshCw } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from '../i18n';
 import { MATRIX_BG } from './widgets/widgetStyles';
 
 interface WindMapProps {
@@ -10,8 +10,7 @@ interface WindMapProps {
 }
 
 export default function WindMap({ lat, lon }: WindMapProps) {
-  const { t, i18n } = useTranslation();
-  const currentLang = i18n.language?.split('-')[0] || 'ca'; // Agafem 'ca', 'es', etc.
+  const { t, lang: currentLang } = useTranslation();
 
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);

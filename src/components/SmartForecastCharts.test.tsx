@@ -286,6 +286,23 @@ describe('SmartForecastCharts: lectura del gràfic', () => {
         expect(other.container.querySelectorAll('[data-testid="midnight-marker"]')).toHaveLength(0);
     });
 
+    // Abans, amb la mitjanit a l'última hora, el nom del dia quedava tallat a la vora: «dg. 1», «dim. 1».
+    it('a tocar de la vora dreta, el nom del dia va a l\'esquerra de la línia de mitjanit', () => {
+        const normal = renderCharts();
+        const inner = normal.container.querySelector('[data-testid="midnight-marker"] text')!;
+        expect(inner.getAttribute('text-anchor')).toBe('start');
+        normal.unmount();
+        // La sèrie travessa la mitjanit a l'última hora (de les 01:00 del 21-09 a les 00:00 del 22-09).
+        const late = primary.map((p, i) => ({ ...p, time: `2026-09-${i === HOURS - 1 ? '22' : '21'}T${String((i + 1) % 24).padStart(2, '0')}:00` }));
+        const { container } = render(<SmartForecastCharts data={late} comparisonData={null} lang="ca" />);
+        const marker = container.querySelector('[data-testid="midnight-marker"]')!;
+        const line = marker.querySelector('line')!;
+        const text = marker.querySelector('text')!;
+        expect(text.textContent).toBe('dt. 22');
+        expect(text.getAttribute('text-anchor')).toBe('end');
+        expect(Number(text.getAttribute('x'))).toBeLessThan(Number(line.getAttribute('x1')));
+    });
+
     it('marca "ara" (línia, punt i ARA a l\'eix) només si se sap on és', () => {
         const { container } = renderCharts({ nowIndex: 0 });
         expect(container.querySelectorAll('[data-testid="now-marker"]').length).toBeGreaterThan(0);

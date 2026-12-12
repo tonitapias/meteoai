@@ -159,11 +159,15 @@ export const NightPanel = ({ lang, lat, lon, timezone, utcOffset, daily, daySky,
     const parts: string[] = [];
     if (verdict.change) parts.push(fill(verdict.change.kind === 'opens' ? text.opens : text.closes, { t: clock(verdict.change.atMs) }));
     const upShare = sky.moon.length > 0 ? sky.moon.filter(s => s.alt > 0).length / sky.moon.length : 0;
+    // A mitja nit, la sortida o la posta d'aquesta nit pot ser d'abans d'ara: en passat, perquè la fila de la lluna
+    // (més avall) ja dona la pròxima. Abans, a les 02:00, deia «es pon a les 19:18» i la fila, «es pon a les 20:20».
+    const past = (ms: number) => ms <= minuteMs;
+    const rise = sky.moonRiseMs, set = sky.moonSetMs;
     if (upShare === 0 || illum < 1) parts.push(text.moonAbsent);
     else if (upShare >= 0.9) parts.push(fill(text.moonAllNight, { p: illum }));
-    else if (sky.moonRiseMs !== null && sky.moonSetMs !== null && sky.moonSetMs > sky.moonRiseMs) parts.push(fill(text.moonBetween, { a: clock(sky.moonRiseMs), b: clock(sky.moonSetMs) }));
-    else if (sky.moonRiseMs !== null) parts.push(fill(text.moonRises, { t: clock(sky.moonRiseMs) }));
-    else if (sky.moonSetMs !== null) parts.push(fill(text.moonSets, { t: clock(sky.moonSetMs) }));
+    else if (rise !== null && set !== null && set > rise) parts.push(fill(past(set) ? text.moonWasBetween : text.moonBetween, { a: clock(rise), b: clock(set) }));
+    else if (rise !== null) parts.push(fill(past(rise) ? text.moonRose : text.moonRises, { t: clock(rise) }));
+    else if (set !== null) parts.push(fill(past(set) ? text.moonSet : text.moonSets, { t: clock(set) }));
     return parts.join(' ');
   })();
 
@@ -214,8 +218,14 @@ export const NightPanel = ({ lang, lat, lon, timezone, utcOffset, daily, daySky,
           {phaseName} · <span className="font-mono tabular-nums">{illum}%</span>
         </span>
         {moonLine && <span className="text-[12.5px] leading-snug text-slate-400">{moonLine}</span>}
+        {/* Per sota de 360 px la columna de la dreta deixava el text en tires d'una paraula («Creixent» i «· 8%» en dues
+            línies, la sortida i la posta en quatre): la plena hi va a sota, com una línia més. */}
+        <span className="min-[360px]:hidden mt-0.5 flex items-baseline gap-2">
+          <span className={SKY_LABEL}>{text.full}</span>
+          <span className="text-[12.5px] text-slate-200 whitespace-nowrap">{nextFullText}</span>
+        </span>
       </span>
-      <span className="shrink-0 text-right flex flex-col gap-0.5">
+      <span className="hidden min-[360px]:flex shrink-0 text-right flex-col gap-0.5">
         <span className={SKY_LABEL}>{text.full}</span>
         <span className="text-[13px] text-slate-200 whitespace-nowrap">{nextFullText}</span>
       </span>
