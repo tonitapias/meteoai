@@ -26,11 +26,12 @@
 // (2,20 → 2,10 °C). LÍMITS: un sol any, aeroports d'Europa occidental i central; si l'ECMWF canvia AIFS, cal tornar-ho a
 // mesurar.
 //
-// Només es toca la temperatura horària, i el punt de rosada i la sensació tèrmica es desplacen el mateix (la humitat
-// relativa i l'efecte del vent queden els del model, com a temperatureCorrections.getInversionCorrectedApparent). Els
-// diaris crus del model (daily.temperature_2m_max/min) no es toquen: la fiabilitat i el rang probable mesuren el
-// desacord entre models amb ells. Una hora sense temperatura d'AIFS o de la sèrie queda tal com ve.
+// Només es toca la temperatura horària, amb el punt de rosada i la sensació tèrmica (vegeu hourlyTemperatureShift.ts). Una
+// hora sense temperatura d'AIFS o de la sèrie queda tal com ve. Les hores en què la sèrie seria l'ARPEGE sol tampoc no hi
+// entren: ja porten la mitjana de tres models (vegeu arpegeTemperatureBlend.ts).
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
+import { ARPEGE_BLEND_KEY } from './arpegeTemperatureBlend';
+import { hoursAheadOfNow, shiftHourlyTemperature, type NumericSeries } from './hourlyTemperatureShift';
 import { extractValidNum } from './weatherMath';
 
 /** Hores vista a partir de les quals AIFS entra a la barreja. */
@@ -40,8 +41,6 @@ export const AIFS_BLEND_FULL_HOURS = 120;
 /** Pes màxim d'AIFS a la temperatura. */
 export const AIFS_BLEND_MAX_WEIGHT = 0.5;
 
-const HOUR_MS = 3_600_000;
-
 /** Pes d'AIFS (0 a AIFS_BLEND_MAX_WEIGHT) per a una hora que és a `hoursAhead` hores vista. */
 export const aifsBlendWeight = (hoursAhead: number): number => {
     if (!Number.isFinite(hoursAhead) || hoursAhead <= AIFS_BLEND_START_HOURS) return 0;
@@ -49,59 +48,17 @@ export const aifsBlendWeight = (hoursAhead: number): number => {
     return AIFS_BLEND_MAX_WEIGHT * Math.min(1, ramp);
 };
 
-// Les hores d'Open-Meteo són locals i sense zona ("2026-09-26T14:00"), les mateixes que current.time: llegides totes com
-// a UTC, la diferència és la real (llevat d'1 h si pel mig hi ha un canvi d'hora, irrellevant per a una rampa de 48 h).
-const naiveMs = (value: unknown): number | null => {
-    if (typeof value !== 'string') return null;
-    const ms = Date.parse(`${value.slice(0, 16)}Z`);
-    return Number.isNaN(ms) ? null : ms;
-};
-
-type NumericSeries = Array<number | null>;
-
 /** Barreja la temperatura horària amb la d'AIFS a partir del dia 4 (vegeu la capçalera). No muta les dades d'entrada. */
 export const injectAifsTemperatureBlend = (data: ExtendedWeatherData): ExtendedWeatherData => {
-    const hourly = data?.hourly as unknown as Record<string, unknown> | undefined;
     const aifs = data?.hourlyComparison?.aifs;
-    const nowMs = naiveMs(data?.current?.time);
-    if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.temperature_2m) || !aifs || nowMs === null) {
-        return data;
-    }
+    const hoursAhead = hoursAheadOfNow(data);
+    if (!aifs || !hoursAhead) return data;
 
-    const shifted = (key: string): NumericSeries | null =>
-        Array.isArray(hourly[key]) ? [...(hourly[key] as NumericSeries)] : null;
-    const temperature = [...(hourly.temperature_2m as NumericSeries)];
-    const dewPoint = shifted('dew_point_2m');
-    const apparent = shifted('apparent_temperature');
-    let changed = false;
-
-    (hourly.time as unknown[]).forEach((t, i) => {
-        const timeMs = naiveMs(t);
-        if (timeMs === null) return;
-        const weight = aifsBlendWeight((timeMs - nowMs) / HOUR_MS);
-        if (weight === 0) return;
-        const own = extractValidNum(temperature[i]);
+    const arpegeBlend = (data.hourly as unknown as Record<string, NumericSeries | undefined>)[ARPEGE_BLEND_KEY];
+    return shiftHourlyTemperature(data, (i, own) => {
+        const weight = aifsBlendWeight(hoursAhead[i] ?? NaN);
         const other = extractValidNum(aifs[i]?.temperature_2m);
-        if (own === null || other === null) return;
-
-        const delta = weight * (other - own);
-        temperature[i] = own + delta;
-        for (const series of [dewPoint, apparent]) {
-            const value = series ? extractValidNum(series[i]) : null;
-            if (series && value !== null) series[i] = value + delta;
-        }
-        changed = true;
+        if (weight === 0 || other === null || arpegeBlend?.[i] === 1) return null;
+        return weight * (other - own);
     });
-
-    if (!changed) return data;
-
-    return {
-        ...data,
-        hourly: {
-            ...data.hourly,
-            temperature_2m: temperature,
-            ...(dewPoint ? { dew_point_2m: dewPoint } : {}),
-            ...(apparent ? { apparent_temperature: apparent } : {})
-        } as ExtendedWeatherData['hourly']
-    };
 };

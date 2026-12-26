@@ -6,6 +6,7 @@ import { hasModelComparison } from '../utils/comparisonForecast';
 import { injectBaseRainEvidence } from '../utils/regionalModelEngine';
 import { injectEngineSnowfall } from '../utils/engineSnowfall';
 import { injectAifsTemperatureBlend } from '../utils/aifsTemperatureBlend';
+import { injectArpegeTemperatureBlend } from '../utils/arpegeTemperatureBlend';
 import { injectFreezingLevelBlend } from '../utils/freezingLevelBlend';
 import { injectTropicalRainGate } from '../utils/tropicalRainGate';
 import { rollSnapshotForward } from '../utils/offlineSnapshot';
@@ -157,9 +158,12 @@ const fetchFreshWeather = async (
     // (la pluja és d'un model determinista i la probabilitat, de l'ensemble d'ICON; vegeu injectBaseRainEvidence).
     processedData = injectBaseRainEvidence(processedData);
 
-    // 3c. Temperatura dels dies 4-7 barrejada amb AIFS (vegeu aifsTemperatureBlend.ts). Va DESPRÉS de 3b, que
-    // reconeix les hores on la sèrie principal és ICON comparant-ne la temperatura, i ABANS de la neu, que ha de
-    // sortir de la mateixa temperatura que la icona.
+    // 3c. Temperatura: on la sèrie seria l'ARPEGE sol (l'Empordà, el Pirineu... de ~45 a ~95 h vista), mitjana amb ICON i
+    // ECMWF (vegeu arpegeTemperatureBlend.ts); la resta d'hores dels dies 4-7, barrejada amb AIFS (vegeu
+    // aifsTemperatureBlend.ts). En aquest ordre: la primera reconeix l'ARPEGE per la temperatura crua i marca les hores que
+    // la segona no ha de tocar. Van DESPRÉS de 3b, que reconeix les hores on la sèrie principal és ICON comparant-ne la
+    // temperatura, i ABANS de la neu, que ha de sortir de la mateixa temperatura que la icona.
+    processedData = injectArpegeTemperatureBlend(processedData, lat, lon);
     processedData = injectAifsTemperatureBlend(processedData);
 
     // 3d. A les zones de l'AROME HD, de MeteoSwiss i de GeoSphere, isoterma 0 °C = mitjana de la principal (ICON o

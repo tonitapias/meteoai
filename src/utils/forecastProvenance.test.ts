@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
 import { REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
+import { ARPEGE_BLEND_KEY } from './arpegeTemperatureBlend';
 import { buildForecastProvenance, labelHours, matchingModelsByTime } from './forecastProvenance';
 
 const times = (n: number): string[] =>
@@ -151,6 +152,13 @@ describe('buildForecastProvenance', () => {
     it("avisa de la barreja amb AIFS només si n'hi ha dades més enllà de les 72 h", () => {
         expect(buildForecastProvenance(makeData({ n: 100, primary: ICON, icon: ICON, aifs: true }), null).aifsBlend).toBe(true);
         expect(buildForecastProvenance(makeData({ n: 60, primary: ICON, icon: ICON, aifs: true }), null).aifsBlend).toBe(false);
+    });
+
+    it("compta les hores amb la mitjana d'ARPEGE, ICON i ECMWF, només des d'ara", () => {
+        const data = makeData({ n: 100, primary: ICON, icon: ICON, currentHour: 20 });
+        expect(buildForecastProvenance(data, null).arpegeBlendHours).toBe(0);
+        (data.hourly as unknown as Record<string, unknown>)[ARPEGE_BLEND_KEY] = times(100).map((_, i) => (i >= 15 && i < 60 ? 1 : null));
+        expect(buildForecastProvenance(data, null).arpegeBlendHours).toBe(40);
     });
 
     it('sense dades, cap tram', () => {

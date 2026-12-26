@@ -235,6 +235,48 @@ describe('WeatherRepository — barreja amb AIFS dels dies 4-7', () => {
     });
 });
 
+describe('WeatherRepository — mitjana de tres models on la sèrie seria l\'ARPEGE', () => {
+    // La sèrie principal passa a l'ECMWF a les 90 h; fins llavors no és ni ICON ni ECMWF (Météo-France).
+    const HOURS = Array.from({ length: 8 * 24 }, (_, i) => new Date(Date.UTC(2026, 11, 26, 0) + i * 3_600_000).toISOString().slice(0, 16));
+    const response = (): FetchResult => ({
+        weatherRaw: {
+            current: { time: HOURS[0], temperature_2m: 9 },
+            hourly: {
+                time: HOURS,
+                temperature_2m: HOURS.map((_, i) => (i < 90 ? 9 : 6)),
+                relative_humidity_2m: HOURS.map((_, i) => (i < 90 ? 60 : 75)),
+                temperature_2m_icon_seamless: HOURS.map(() => 3), relative_humidity_2m_icon_seamless: HOURS.map(() => 70),
+                temperature_2m_ecmwf_ifs: HOURS.map(() => 6), relative_humidity_2m_ecmwf_ifs: HOURS.map(() => 75),
+                temperature_2m_ecmwf_aifs025_single: HOURS.map(() => 0)
+            },
+            daily: { time: [] }
+        } as unknown as WeatherData,
+        geoData: { city: 'Puigcerdà', country: 'ES' },
+        aqiPromise: Promise.resolve(null)
+    });
+    const temps = async (place: { lat: number; lon: number }) =>
+        ((await load(place, workerOk)).data.hourly as unknown as Record<string, number[]>).temperature_2m;
+
+    beforeEach(() => {
+        store.clear();
+        vi.clearAllMocks();
+        vi.mocked(fetchAllWeatherData).mockImplementation(async () => response());
+        vi.mocked(getRegionalHDData).mockResolvedValue({} as WeatherData);
+    });
+
+    it('a Puigcerdà, mitjana dels tres (i sense AIFS); després, l\'ECMWF amb AIFS', async () => {
+        const t = await temps({ lat: 42.43, lon: 1.93 });
+        expect(t[30]).toBe(9);
+        expect(t[60]).toBeCloseTo(6, 10);
+        expect(t[84]).toBeCloseTo(6, 10);
+        expect(t[120]).toBeCloseTo(3, 10);
+    });
+
+    it('a Girona no s\'aplica', async () => {
+        expect((await temps(GIRONA))[60]).toBe(9);
+    });
+});
+
 describe('WeatherRepository — isoterma 0 °C a les zones de l\'AROME HD i de MeteoSwiss', () => {
     // Una hora d'ICON a 1.400 m i GFS a 800 m, el cas de Vielha el 20-12-2026; i una hora sense isoterma principal.
     const isothermResponse = (): FetchResult => ({

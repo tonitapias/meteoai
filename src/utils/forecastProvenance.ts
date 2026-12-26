@@ -16,6 +16,7 @@
 import type { ExtendedWeatherData } from '../types/weatherLogicTypes';
 import { isRegionalModelActive, REGIONAL_TEMP_FLAG_KEY } from '../constants/regionalModels';
 import { AIFS_BLEND_START_HOURS } from './aifsTemperatureBlend';
+import { ARPEGE_BLEND_KEY } from './arpegeTemperatureBlend';
 import { findCurrentHourIndex } from './temperatureDetail';
 
 /** Camps que identifiquen el model d'una hora: cap pas de l'app no els retoca fora de les hores del model regional. */
@@ -161,6 +162,8 @@ export interface ForecastProvenance {
     needsProbe: boolean;
     /** La temperatura de més enllà de AIFS_BLEND_START_HOURS va barrejada amb AIFS. */
     aifsBlend: boolean;
+    /** Hores (des d'ara) amb la temperatura mitjana d'ARPEGE, ICON i ECMWF (vegeu arpegeTemperatureBlend.ts). */
+    arpegeBlendHours: number;
 }
 
 /**
@@ -173,7 +176,7 @@ export const buildForecastProvenance = (
     probe: ReadonlyMap<string, ReadonlyArray<string>> | null = null
 ): ForecastProvenance => {
     const hdActive = isRegionalModelActive(data?.current?.source as string | undefined);
-    const empty: ForecastProvenance = { selectedHd, hdActive, segments: [], needsProbe: false, aifsBlend: false };
+    const empty: ForecastProvenance = { selectedHd, hdActive, segments: [], needsProbe: false, aifsBlend: false, arpegeBlendHours: 0 };
     const hourly = data?.hourly as unknown as Record<string, unknown> | undefined;
     const times = hourly?.time;
     if (!hourly || !Array.isArray(times)) return empty;
@@ -221,11 +224,15 @@ export const buildForecastProvenance = (
     const aifs = comparison?.aifs;
     const aifsBlend = Array.isArray(aifs) && aifs.some((h, i) => i > start + AIFS_BLEND_START_HOURS && isNum(h?.temperature_2m));
 
+    const arpegeFlags = hourly[ARPEGE_BLEND_KEY] as Series | undefined;
+    const arpegeBlendHours = arpegeFlags?.slice(start).filter(f => f === 1).length ?? 0;
+
     return {
         selectedHd,
         hdActive,
         segments,
         needsProbe: segments.some(s => s.kind === 'unknown'),
-        aifsBlend
+        aifsBlend,
+        arpegeBlendHours
     };
 };

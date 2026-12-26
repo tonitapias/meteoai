@@ -318,6 +318,9 @@ const DebugPanel: React.FC<DebugPanelProps> = ({ weatherData, selectedRegionalMo
                         ))}
                         {provenance.segments.length === 0 && <div className="pl-2 text-white">N/A</div>}
                     </div>
+                    {provenance.arpegeBlendHours > 0 && (
+                        <Row label="T ARPEGE:" value={`mean + ICON + ECMWF · ${provenance.arpegeBlendHours} h`} />
+                    )}
                     {provenance.aifsBlend && (
                         <Row label="T DAY 4+:" value={`+ AIFS ≤${Math.round(AIFS_BLEND_MAX_WEIGHT * 100)} %`} />
                     )}
