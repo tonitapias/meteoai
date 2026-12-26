@@ -33,7 +33,8 @@ import {
   HdAgency,
   OverlayToggleKey,
   isHdSource,
-  tempLevelOf
+  tempLevelOf,
+  withNasaPhoto
 } from '../../utils/radarPhysics';
 import { countWeatherLayers, countWindLayers } from '../../utils/radarLayerPrefs';
 import { HISTORY_HIDDEN_LAYERS, satelliteHistoryOverlays } from '../../utils/satelliteHistory';
@@ -51,7 +52,8 @@ import { windViewOverlays } from '../../utils/windField';
 //   altura», una fila plegada que s'obre sola si hi ha res encès. Les imatges
 //   que hi ha són de la mateixa tria: en agafar-ne una, la de dalt es treu.
 // - Mapa: com vull el mapa. L'estil del mapa (un sol) i els detalls (nit,
-//   noms, relleu 3D, foto NASA, focs).
+//   noms, relleu 3D, foto NASA, focs). La foto NASA no se suma a la imatge de
+//   fons: n'ocupa el lloc mentre és encesa (withNasaPhoto).
 // La gramàtica és la mateixa a tot arreu: una imatge vol dir «en tries una»;
 // una icona amb un cercle de marca vol dir «se suma». A mòbil és un full que
 // puja des de baix; a partir de `sm`, un panell al costat del botó. Sense
@@ -601,7 +603,9 @@ export function RadarLayerMenu({
   // --- Meteo: la imatge de fons ---
   // Amb la pluja a 6 dies no se'n veu cap: les dels satèl·lits són d'ara. La que té triada l'usuari no canvia.
   const isRainForecast = span === 'rain';
-  const backdrop: Backdrop = isRainForecast || cloudSource === 'none' ? 'none'
+  // Tampoc amb la Foto NASA, que es veu sola (withNasaPhoto): en triar una imatge, la foto s'apaga.
+  const isPhoto = overlays.nasaReal;
+  const backdrop: Backdrop = isRainForecast || isPhoto || cloudSource === 'none' ? 'none'
     : cloudSource !== 'airmass' ? 'clouds'
     : overlays.airmassSurface ? TEMP_BACKDROPS[tempLevelOf(overlays)] : 'airmass';
   const isAloft = ALOFT_BACKDROPS.includes(backdrop);
@@ -632,6 +636,7 @@ export function RadarLayerMenu({
   const backdropDesc = {
     none: isRainForecast
       ? t('cloudsRainForecastDesc', 'La pluja prevista es veu sense satèl·lit, que és d\'ara. Si en tries un, tornes al radar')
+      : isPhoto ? t('cloudsNasaPhotoDesc', "Es veu la Foto NASA, sola. Si tries una imatge, la foto s'apaga")
       : t('cloudsNoneDesc', 'Sense imatge de satèl·lit'),
     clouds: cloudsDesc(),
     temperature: t('cloudsAirmassSurfaceDesc', 'Temperatura a 2 m segons el model, hora a hora'),
@@ -646,6 +651,7 @@ export function RadarLayerMenu({
   const setCloudsInColour = (colour: boolean) => setCloudSource(colour ? hdAgency : 'global');
   const selectBackdrop = (next: Backdrop) => {
     if (next === backdrop) return;
+    if (isPhoto) toggleOverlay('nasaReal');
     if (next === 'none') {
       setCloudSource('none');
     } else if (next === 'clouds') {
@@ -703,7 +709,7 @@ export function RadarLayerMenu({
     { key: 'night', icon: Moon, label: t('layerNightShort', 'Nit'), sub: t('layerNightSub', 'Ombra de la nit'), desc: t('layerNightDesc', 'Enfosqueix on ja és de nit'), accent: 'indigo' },
     { key: 'labels', icon: TypeIcon, label: t('layerLabelsShort', 'Noms'), sub: t('layerLabelsSub', 'Ciutats i països'), desc: t('layerLabelsDesc', 'Noms de ciutats, regions i països'), accent: 'white' },
     { key: 'terrain3D', icon: Mountain, label: t('layerTerrainShort', 'Relleu 3D'), sub: t('layerTerrainSub', 'Muntanyes'), desc: t('layerTerrainDesc', 'Aixeca les muntanyes i inclina el mapa'), accent: 'emerald' },
-    { key: 'nasaReal', icon: Camera, label: t('layerNasaShort', 'Foto NASA'), sub: t('layerNasaSub', 'Color real'), desc: t('layerNasaDesc', 'Color real del darrer dia complet, no en directe'), accent: 'cyan' },
+    { key: 'nasaReal', icon: Camera, label: t('layerNasaShort', 'Foto NASA'), sub: t('layerNasaSub', 'Color real'), desc: t('layerNasaDesc', 'Color real del darrer dia complet, no en directe. Es veu sola, en lloc de la imatge de fons'), accent: 'cyan' },
     { key: 'nasaFires', icon: Flame, label: t('layerFiresShort', 'Focs'), sub: t('layerFiresSub', 'Del dia abans'), desc: t('layerFiresDesc', 'Incendis detectats per satèl·lit el dia abans'), accent: 'orange' }
   ];
   // Al mapa de vent, només el que s'hi veu: els colors del vent tapen el mapa (86 % d'opacitat), i la nit, els focs o
@@ -748,9 +754,10 @@ export function RadarLayerMenu({
 
   // Número al botó i a la pestanya Meteo: quantes capes del temps hi ha enceses (la imatge de fons, una). Al mapa de vent,
   // les que s'hi veuen (isobares, noms i relleu): la resta són del radar i no s'hi compten.
-  const shown = view === 'wind' ? windViewOverlays(overlays)
-    : span === 'forecast' ? temperatureForecastOverlays(overlays)
-    : isRainForecast ? { ...rainForecastOverlays(overlays), precip: true } : span === 'history' ? satelliteHistoryOverlays(overlays) : overlays;
+  const seen = withNasaPhoto(overlays);
+  const shown = view === 'wind' ? windViewOverlays(seen)
+    : span === 'forecast' ? temperatureForecastOverlays(seen)
+    : isRainForecast ? { ...rainForecastOverlays(seen), precip: true } : span === 'history' ? satelliteHistoryOverlays(seen) : seen;
   const thumbRain = shown.precip && isRainForecast ? 'forecast' : shown.precip;
   const activeCount = view === 'wind' ? countWindLayers(shown) : countWeatherLayers(shown);
   const activeLabel = t('layersActiveCount', {

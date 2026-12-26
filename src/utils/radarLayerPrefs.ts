@@ -52,7 +52,8 @@ interface SavedRadarLayers {
   night: boolean;
   labels: boolean;
   nasaFires: boolean;
-  nasaReal: boolean;
+  // La Foto NASA, que es veu sola (withNasaPhoto): `clouds` és la imatge que torna en apagar-la.
+  nasaPhoto: boolean;
   isobars: boolean;
   // Isohipses de 500 hPa en lloc de les isobares de superfície.
   isobarsUpper: boolean;
@@ -60,7 +61,7 @@ interface SavedRadarLayers {
 
 const SAVED_BASES: readonly SavedBase[] = ['dark', 'light', 'relief', 'sat_optic'];
 const CLOUD_CHOICES: readonly CloudChoice[] = ['none', 'global', 'hd', 'airmass'];
-const FLAGS = ['airmassSurface', 'temperatureUpper', 'temperatureMid', 'precip', 'lightning', 'night', 'labels', 'nasaFires', 'nasaReal', 'isobars', 'isobarsUpper'] as const;
+const FLAGS = ['airmassSurface', 'temperatureUpper', 'temperatureMid', 'precip', 'lightning', 'night', 'labels', 'nasaFires', 'isobars', 'isobarsUpper'] as const;
 
 const readSaved = (): Partial<SavedRadarLayers> => {
   const raw = readStorage(RADAR_LAYERS_KEY);
@@ -82,6 +83,9 @@ const readSaved = (): Partial<SavedRadarLayers> => {
   });
   // Fins a la v3.92.0 hi havia «Núvols HD» en infraroig (`hdMode`, i fins a la v3.87.0 `hdColour`): ara són els «Núvols».
   if (saved.clouds === 'hd' && (obj.hdMode === 'ir' || (obj.hdMode === undefined && obj.hdColour === false))) saved.clouds = 'global';
+  // Fins al 26-12-2026 (`nasaReal`), la foto podia ser encesa sota una imatge de fons, que la tapava: es queda el que es veia.
+  if (typeof obj.nasaPhoto === 'boolean') saved.nasaPhoto = obj.nasaPhoto;
+  else if (obj.nasaReal === true) saved.nasaPhoto = saved.clouds === 'none';
   return saved;
 };
 
@@ -91,6 +95,7 @@ export function loadRadarLayers(lat: number, lon: number): { base: BaseLayerType
   FLAGS.forEach((flag) => {
     if (saved[flag] !== undefined) overlays[flag] = saved[flag] as boolean;
   });
+  if (saved.nasaPhoto !== undefined) overlays.nasaReal = saved.nasaPhoto;
   if (saved.clouds) {
     overlays.satIR = saved.clouds === 'global';
     overlays.airmass = saved.clouds === 'airmass';
@@ -118,7 +123,7 @@ export function saveRadarLayers(base: BaseLayerType, overlays: Overlays): void {
     night: overlays.night,
     labels: overlays.labels,
     nasaFires: overlays.nasaFires,
-    nasaReal: overlays.nasaReal,
+    nasaPhoto: overlays.nasaReal,
     isobars: overlays.isobars,
     isobarsUpper: overlays.isobarsUpper
   };

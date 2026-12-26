@@ -465,7 +465,7 @@ export function useMapLifecycle({
     try {
       syncAtmosphereRef.current();
 
-      // NASA REAL (Injecció asíncrona sota els núvols)
+      // NASA REAL (Injecció asíncrona). Mentre es veu no hi ha cap imatge de fons a sobre (withNasaPhoto).
       // CORRECCIÓ: abans es demanava una data fixa (avui-N) directament a
       // NASA GIBS. El buit de processament del mosaic "best available"
       // d'aquesta capa no és una funció suau de l'antiguitat: un dia
@@ -485,10 +485,11 @@ export function useMapLifecycle({
           source: NASA_TRUECOLOR_SOURCE_ID,
           layout: { visibility: 'none' },
           paint: { 'raster-opacity': 0 }
-        }, Z_LAYERS.PIS_3_LOW_ATMOS); // Estratigrafia: Sempre per sota dels núvols
+        }, Z_LAYERS.PIS_3_LOW_ATMOS);
       }
 
-      // NASA FIRES (Injecció asíncrona sota els núvols)
+      // NASA FIRES (Injecció asíncrona). Per sobre de totes les imatges de satèl·lit i de la temperatura, i per sota de la
+      // pluja: són punts i no tapen res. A sota, els núvols en color, les Masses d'aire i la temperatura els amagaven.
       if (currentOverlays.nasaFires && !map.getSource('source-nasa-fires')) {
         map.addSource('source-nasa-fires', {
           type: 'raster',
@@ -507,7 +508,7 @@ export function useMapLifecycle({
             'raster-contrast': 0.35,
             'raster-saturation': 0.8
           }
-        }, Z_LAYERS.PIS_3_LOW_ATMOS);
+        }, Z_LAYERS.PIS_5A_RAIN_NOW);
       }
 
       if (map.getSource('mapbox-dem')) {

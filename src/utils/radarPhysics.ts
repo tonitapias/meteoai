@@ -215,6 +215,14 @@ export const withHdAgency = (o: Overlays, { nearest, covered }: HdView): Overlay
 };
 
 /**
+ * La Foto NASA es veu sola: mentre és encesa no es dibuixa cap imatge de fons (núvols, masses d'aire o temperatura). La
+ * tapaven del tot, menys l'infraroig, que hi barrejava els núvols d'ara amb els de la foto, que són d'un altre dia.
+ * L'elecció de l'usuari no canvia: en apagar la foto, la imatge torna. Triar-ne una apaga la foto (RadarLayerMenu).
+ */
+export const withNasaPhoto = (o: Overlays): Overlays =>
+  !o.nasaReal ? o : { ...o, satIR: false, hdMeteosat: false, hdGoes: false, hdHimawari: false, airmass: false };
+
+/**
  * Les imatges que tapen el mapa porten les línies de costa i de fronteres: sense, no se sap on cau cada cosa. Són les
  * Masses d'aire i l'infraroig de GOES i d'Himawari, que NASA GIBS pinta de grisos opacs i colors vius. A través de
  * l'infraroig de Meteosat el mapa ja es veu, i el GeoColor és una foto de la Terra.

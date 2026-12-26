@@ -23,6 +23,7 @@ import {
   computeAirmassSlot,
   withCloudSatellite,
   withHdAgency,
+  withNasaPhoto,
   type HdView,
   isMeteosatOnlyView,
   type AirmassSource,
@@ -204,12 +205,14 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   const [showAttribution, setShowAttribution] = useState(false);
   const [overlays, setOverlays] = useState<Overlays>(initialLayers.overlays);
   const isWind = view === 'wind';
+  // El que es veu del que ha triat: amb la Foto NASA encesa, cap imatge de fons (i, sense, ni «24 h» ni temperatura a 6 dies).
+  const seenOverlays = useMemo(() => withNasaPhoto(overlays), [overlays]);
   // «6 dies»: la barra passa de les imatges del radar a les hores de la previsió, la de la temperatura si és la imatge de fons
   // o, si no, la de la pluja si la capa és encesa. Hi ha quan s'ha triat (segons: la barra comença a l'hora més propera) o
   // null. En treure les dues capes, en triar un satèl·lit (pickBackdrop) o en passar al mapa de vent es torna al radar, que
   // sempre s'obre amb el que passa ara.
-  const canTemperature = !isWind && overlays.airmass && overlays.airmassSurface;
-  const canForecast = canTemperature || (!isWind && canShowRainForecast(overlays));
+  const canTemperature = !isWind && seenOverlays.airmass && seenOverlays.airmassSurface;
+  const canForecast = canTemperature || (!isWind && canShowRainForecast(seenOverlays));
   const [forecastAtSec, setForecastAtSec] = useState<number | null>(null);
   if (forecastAtSec !== null && !canForecast) setForecastAtSec(null);
   const isForecast = canForecast && forecastAtSec !== null;
@@ -224,7 +227,7 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   // «Ara · 24 h»: amb els «Núvols» o les «Masses d'aire» de fons, la barra passa a les seves imatges de les últimes 24 hores.
   // S'obre sempre amb «Ara», i en treure la imatge hi torna. Un cop a les 24 h, moure el mapa on no hi ha satèl·lit no en treu.
   const [historyOn, setHistoryOn] = useState(false);
-  const canHistory = !isWind && hasSatelliteHistory(overlays) && (overlays.airmass || cloudView.covered || historyOn);
+  const canHistory = !isWind && hasSatelliteHistory(seenOverlays) && (seenOverlays.airmass || cloudView.covered || historyOn);
   if (historyOn && !canHistory) setHistoryOn(false);
   const isHistory = canHistory && historyOn;
   const span: MapSpan = isRain ? 'rain' : isForecast ? 'forecast' : isHistory ? 'history' : 'radar';
@@ -236,9 +239,9 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   // El que ha triat l'usuari, o les capes del mapa de vent. El menú i les preferències, sempre `overlays`; la càmera,
   // `cameraOverlays`: el satèl·lit dels «Núvols» el posa l'app segons on mira el mapa, i no l'ha de moure.
   const cameraOverlays = useMemo(
-    () => (isWind ? windViewOverlays(overlays) : isRain ? rainForecastOverlays(overlays) : isForecast ? temperatureForecastOverlays(overlays)
-      : isHistory ? satelliteHistoryOverlays(overlays) : overlays),
-    [isWind, isRain, isForecast, isHistory, overlays]);
+    () => (isWind ? windViewOverlays(seenOverlays) : isRain ? rainForecastOverlays(seenOverlays) : isForecast ? temperatureForecastOverlays(seenOverlays)
+      : isHistory ? satelliteHistoryOverlays(seenOverlays) : seenOverlays),
+    [isWind, isRain, isForecast, isHistory, seenOverlays]);
   const chosenOverlays = useMemo(() => withHdAgency(cameraOverlays, cloudView), [cameraOverlays, cloudView]);
   const wantsClouds = getCloudSource(chosenOverlays) === 'global';
   const { timelineRef: hdTimelineRef, version: hdTimelineVersion, state: hdTimeline } = useHdTimeline(
@@ -256,7 +259,7 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   const cloudSatelliteRef = useRef<HdAgency | null>(cloudSatellite);
   const withoutGlobalCloudsRef = useRef(withoutGlobalClouds);
   const forMap = useCallback((choice: Overlays) => {
-    const o = withHdAgency(choice, hdViewRef.current);
+    const o = withHdAgency(withNasaPhoto(choice), hdViewRef.current);
     if (viewRef.current === 'wind') return windViewOverlays(o);
     if (spanRef.current === 'forecast' || spanRef.current === 'rain') {
       if (o.airmass && o.airmassSurface) return temperatureForecastOverlays(o);
@@ -514,6 +517,11 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   const pickBackdrop = useCallback((next: Backdrop) => {
     if (isForecast && (next === 'clouds' || next === 'airmass')) changeSpan('radar');
   }, [isForecast, changeSpan]);
+  // La Foto NASA ocupa el lloc de la imatge de fons: encendre-la mentre se'n miren els 6 dies o les 24 h torna a «Ara».
+  const pressLayer = useCallback((key: OverlayToggleKey) => {
+    if (key === 'nasaReal' && !overlays.nasaReal && span !== 'radar') changeSpan('radar');
+    toggleOverlay(key);
+  }, [overlays.nasaReal, span, changeSpan, toggleOverlay]);
   const surfaceTemp = useSurfaceTemperature({
     mapRef,
     styleReadyRef,
@@ -1023,7 +1031,7 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
         activeBaseLayer={activeBaseLayer}
         setActiveBaseLayer={setActiveBaseLayer}
         overlays={overlays}
-        toggleOverlay={toggleOverlay}
+        toggleOverlay={pressLayer}
         cloudSource={getCloudSource(overlays)}
         setCloudSource={setCloudSource}
         hdAgency={cloudView.nearest}

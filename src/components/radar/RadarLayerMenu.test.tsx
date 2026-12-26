@@ -326,6 +326,47 @@ describe('RadarLayerMenu', () => {
     expect(state.overlays.hdMeteosat).toBe(true);
   });
 
+  it('la Foto NASA es veu sola: cap imatge de fons, que torna en apagar-la', () => {
+    render(<Harness initial={{ satIR: false, hdMeteosat: true }} />);
+    expect(screen.getByRole('tab', { name: 'Meteo 3 actives' })).toBeTruthy();
+    const photo = () => screen.getByRole('button', { name: 'Foto NASA' });
+    const goTo = (tab: RegExp) => fireEvent.click(screen.getByRole('tab', { name: tab }));
+
+    goTo(/^Mapa/);
+    fireEvent.click(photo());
+    expect(photo()).toHaveAttribute('aria-pressed', 'true');
+    goTo(/^Meteo/);
+    // La pluja i els llamps: el satèl·lit no es veu i no es compta.
+    expect(screen.getByRole('tab', { name: 'Meteo 2 actives' })).toBeTruthy();
+    expect(checked('Cap')).toBe(true);
+    expect(screen.getByRole('radiogroup', { name: 'Imatge de fons' })).toHaveAccessibleDescription(/Foto NASA/);
+    expect(screen.queryByRole('radiogroup', { name: 'Com es veuen els núvols' })).toBeNull();
+    // «Cap» ja surt triat: tocar-lo no esborra el satèl·lit de l'usuari.
+    fireEvent.click(radio('Cap'));
+    expect(state.overlays).toMatchObject({ nasaReal: true, hdMeteosat: true });
+
+    goTo(/^Mapa/);
+    fireEvent.click(photo());
+    goTo(/^Meteo/);
+    expect(checked('Núvols')).toBe(true);
+    expect(checked(COLOUR)).toBe(true);
+  });
+
+  it('amb la Foto NASA encesa, triar una imatge de fons apaga la foto, també la que ja hi havia', () => {
+    render(<Harness initial={{ nasaReal: true }} />);
+    fireEvent.click(radio('Núvols'));
+    expect(state.overlays).toMatchObject({ nasaReal: false, satIR: true });
+    expect(checked('Núvols')).toBe(true);
+  });
+
+  it.each(['Temperatura', T850, "Masses d'aire"])('amb la Foto NASA encesa, %s també l\'apaga', (name) => {
+    render(<Harness initial={{ nasaReal: true }} />);
+    if (!screen.queryByRole('radio', { name })) fireEvent.click(fold());
+    fireEvent.click(radio(name));
+    expect(state.overlays).toMatchObject({ nasaReal: false, airmass: true });
+    expect(checked(name)).toBe(true);
+  });
+
   it('amb les últimes 24 h del satèl·lit, la pluja i els llamps són «només a Ara»; la nit i les isobares, no', () => {
     render(<Harness span="history" initial={{ satIR: false, hdMeteosat: true, precip: true, lightning: true, isobars: true, night: true }} />);
     for (const name of ['Pluja', 'Llamps']) {

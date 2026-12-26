@@ -126,8 +126,25 @@ describe('radarLayerPrefs', () => {
     window.localStorage.setItem(RADAR_LAYERS_KEY, '{no és json');
     expect(loadRadarLayers(...BCN)).toEqual({ base: 'sat_optic', overlays: DEFAULT_OVERLAYS });
 
-    window.localStorage.setItem(RADAR_LAYERS_KEY, JSON.stringify({ base: 'black_marble', clouds: 'meteosat', labels: 'sí', nasaReal: true }));
+    window.localStorage.setItem(RADAR_LAYERS_KEY, JSON.stringify({ base: 'black_marble', clouds: 'meteosat', labels: 'sí', nasaPhoto: true }));
     expect(loadRadarLayers(...BCN)).toEqual({ base: 'sat_optic', overlays: { ...DEFAULT_OVERLAYS, nasaReal: true } });
+  });
+
+  it('la Foto NASA es recorda, i també la imatge de fons que torna en apagar-la', () => {
+    saveRadarLayers('sat_optic', { ...DEFAULT_OVERLAYS, satIR: false, hdMeteosat: true, nasaReal: true });
+    const o = loadRadarLayers(...BCN).overlays;
+    expect([o.nasaReal, o.hdMeteosat, o.satIR]).toEqual([true, true, false]);
+    saveRadarLayers('sat_optic', { ...o, nasaReal: false });
+    expect(loadRadarLayers(...BCN).overlays.nasaReal).toBe(false);
+  });
+
+  it('una foto desada quan encara quedava sota la imatge de fons: es manté el que es veia', () => {
+    const photoWith = (clouds: string) => {
+      window.localStorage.setItem(RADAR_LAYERS_KEY, JSON.stringify({ base: 'dark', clouds, nasaReal: true }));
+      return loadRadarLayers(...BCN).overlays.nasaReal;
+    };
+    expect(photoWith('none')).toBe(true);
+    for (const clouds of ['global', 'hd', 'airmass']) expect(photoWith(clouds)).toBe(false);
   });
 
   it('compta les capes del temps, amb la imatge de fons com una sola; les de la pestanya Mapa, no', () => {

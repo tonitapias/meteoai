@@ -505,6 +505,71 @@ describe('RadarMap', () => {
     expect(map.flights).toEqual([{ zoom: 12, pitch: 60, speed: 1.2, curve: 1.42, essential: true }]);
   });
 
+  it('la Foto NASA es veu sola: en encendre-la es treu la imatge de fons, i en apagar-la torna', async () => {
+    const map = await mountRadar();
+    const photo = () => layer(map, 'layer-nasa-real')?.layout.visibility;
+    await hd('Meteosat');
+    await act(async () => { await sleep(30); });
+    expect(hdTargets(map)).toHaveLength(1);
+
+    await press('button', 'Foto NASA');
+    expect(photo()).toBe('visible');
+    expect(hdTargets(map)).toEqual([]);
+    expect(visibleTargets(map, 'sat-layer-', 0.3)).toEqual([]);
+    // La pluja continua a sobre.
+    expect(visibleTargets(map, 'rad-layer-', 0.5)).toHaveLength(1);
+    // La tria es desa: en apagar la foto, també un altre dia, tornen els núvols en color.
+    expect(JSON.parse(window.localStorage.getItem('meteoai_radar_layers')!)).toMatchObject({ nasaPhoto: true, clouds: 'hd' });
+
+    await press('button', 'Foto NASA');
+    expect(photo()).toBe('none');
+    expect(hdTargets(map)).toHaveLength(1);
+
+    // Triar una imatge amb la foto encesa: la foto s'apaga.
+    await press('button', 'Foto NASA');
+    expect(photo()).toBe('visible');
+    await press('radio', 'Núvols');
+    expect(photo()).toBe('none');
+    expect(hdTargets(map)).toHaveLength(1);
+    expect(map.errors).toEqual([]);
+  });
+
+  it("amb l'infraroig de fons, la Foto NASA també en treu els núvols, que són d'un altre dia que els de la foto", async () => {
+    const map = await mountRadar();
+    const clouds = () => [...hdTargets(map), ...visibleTargets(map, 'sat-layer-', 0.3)];
+    await act(async () => { await sleep(30); });
+    expect(clouds()).toHaveLength(1);
+    await press('button', 'Foto NASA');
+    expect(clouds()).toEqual([]);
+    await press('button', 'Foto NASA');
+    expect(clouds()).toHaveLength(1);
+    expect(map.errors).toEqual([]);
+  });
+
+  it("els focs, per sobre de totes les imatges de satèl·lit i per sota de la pluja, s'encenguin abans o després", async () => {
+    const map = await mountRadar();
+    const at = (id: string) => map.layers.findIndex((l) => l.id === id);
+    const order = () => {
+      const images = map.layers.filter((l) => /^(hd-|sat-layer-)/.test(l.id)).map((l) => at(l.id));
+      const rain = ids(map, 'rad-layer-').map((l) => at(l.id));
+      expect(images.length).toBeGreaterThan(0);
+      expect(rain.length).toBeGreaterThan(0);
+      expect(at('layer-nasa-fires')).toBeGreaterThan(Math.max(...images, at('layer-night'), at('layer-outlines')));
+      expect(at('layer-nasa-fires')).toBeLessThan(Math.min(...rain));
+    };
+    await press('button', 'Focs');
+    order();
+    // Les imatges que s'hi posen després també hi queden a sota.
+    await hd('Meteosat');
+    await act(async () => { await sleep(30); });
+    expect(hdTargets(map)).toHaveLength(1);
+    order();
+    await pressAloft("Masses d'aire");
+    await act(async () => { await sleep(30); });
+    order();
+    expect(map.errors).toEqual([]);
+  });
+
   it("les masses d'aire d'alçada s'allunyen fins a z5 si es mirava més a prop, i no es mouen de més lluny", async () => {
     const map = await mountRadar();
     expect(map.zoom).toBe(7);
@@ -2095,6 +2160,24 @@ describe('«Ara · 6 dies»: la previsió de la temperatura', () => {
     tempSteps.rain = [];
   });
 
+  it('la Foto NASA, que n\'ocupa el lloc, torna a «Ara», també amb la Pluja encesa', async () => {
+    const onSpanChange = vi.fn();
+    const { map, rerender } = await open({ onSpanChange });
+    await press('button', CA.mapSpanForecast);
+    rerender({ onSpanChange, showLayerMenu: true });
+    await wait(30);
+    await press('button', 'Foto NASA');
+    expect(onSpanChange).toHaveBeenLastCalledWith('radar');
+    expect(layer(map, 'layer-nasa-real')?.layout.visibility).toBe('visible');
+    expect(visibleRain(map)).toHaveLength(1);
+    // En apagar-la torna la temperatura, a «Ara».
+    await press('button', 'Foto NASA');
+    expect(layer(map, 'layer-nasa-real')?.layout.visibility).toBe('none');
+    expect(onSpanChange).toHaveBeenLastCalledWith('radar');
+    await press('tab', /^Meteo/);
+    expect(screen.getByRole('radio', { name: 'Temperatura' })).toBeChecked();
+  });
+
   it('en canviar de nivell es queda a l\'hora que es mirava', async () => {
     const { rerender } = await open();
     await press('button', CA.mapSpanForecast);
@@ -2302,6 +2385,26 @@ describe('«Ara · 24 h»: les últimes hores del satèl·lit', () => {
     expect(history(map)).toEqual([]);
     expect(hdTargets(map)).toHaveLength(1);
     expect(visibleTargets(map, 'rad-layer-', 0.5)).toHaveLength(1);
+    expect(map.errors).toEqual([]);
+  });
+
+  it('la Foto NASA treu les 24 h: el mapa torna a «Ara», sense satèl·lit', async () => {
+    const { map, rerender } = await open();
+    await press('button', CA.mapSpanHistory);
+    await arrive(map);
+    expect(shown(map)).toHaveLength(1);
+    rerender({ showLayerMenu: true });
+    await wait(30);
+    await press('button', 'Foto NASA');
+    expect(history(map)).toEqual([]);
+    expect(hdTargets(map)).toEqual([]);
+    expect(layer(map, 'layer-nasa-real')?.layout.visibility).toBe('visible');
+    expect(screen.getByRole('slider', { name: CA.radarTimeline })).toBeInTheDocument();
+    expect(buttons()).toEqual([CA.mapSpanNow, CA.mapSpanForecast]);
+    // En apagar-la, el satèl·lit torna a «Ara», no a les 24 h.
+    await press('button', 'Foto NASA');
+    expect(hdTargets(map)).toHaveLength(1);
+    expect(history(map)).toEqual([]);
     expect(map.errors).toEqual([]);
   });
 
