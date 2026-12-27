@@ -81,7 +81,10 @@ import { JET_MAX_ZOOM, windViewOverlays } from '../utils/windField';
 import { canShowRainForecast, rainForecastOverlays, rainForecastThemeFor } from '../utils/rainForecast';
 import { nearestStepIndex, temperatureForecastOverlays } from '../utils/temperatureForecast';
 import { hasSatelliteHistory, satelliteHistoryOverlays, satelliteHistorySteps, satelliteTrackOf, withoutSatellites } from '../utils/satelliteHistory';
-import { rainPeriodText, type MapProbeKind, type MapProbeValue } from '../utils/mapProbe';
+import { probePlacement, rainPeriodText, type MapProbeKind, type MapProbeValue, type ProbePlacement } from '../utils/mapProbe';
+import { wrapLongitude, type MapPlace } from '../utils/mapPlaceName';
+import { usePointPlace } from '../hooks/radar/usePointPlace';
+import { roundLinkCoord } from '../utils/placeLink';
 import { MapProbe } from './radar/MapProbe';
 import { MapLoadingNotice } from './radar/MapLoadingNotice';
 import { useDelayedFlag } from '../hooks/useDelayedFlag';
@@ -142,6 +145,8 @@ interface RadarMapProps {
   onProjectionChange?: (minutes: number) => void;
   /** Quines hores es miren al radar («Ara · 24 h · 6 dies»): també per a la capçalera. */
   onSpanChange?: (span: MapSpan) => void;
+  /** Obre la previsió d'un punt tocat al mapa. Sense, l'etiqueta només diu el valor i només surt a les capes que en tenen. */
+  onOpenPlace?: (place: MapPlace) => void;
   /** El fus del lloc consultat: totes les hores del mapa són les d'allà, també amb el mapa mogut. Sense, el del dispositiu. */
   zone?: ZoneCtx;
 }
@@ -173,7 +178,7 @@ const MAP_LOADING_DELAY_MS = 600;
 const CLOCK_MS = 30_000;
 const NEXT_RADAR_IMAGE_SEC = 11 * 60;
 
-export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMenu, setShowLayerMenu, onProjectionChange, onSpanChange, zone = DEVICE_ZONE }: RadarMapProps) {
+export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMenu, setShowLayerMenu, onProjectionChange, onSpanChange, onOpenPlace, zone = DEVICE_ZONE }: RadarMapProps) {
   // L'idioma de l'app (usePreferences().lang, vegeu src/i18n.ts).
   const { t, lang } = useTranslation();
 
@@ -624,20 +629,17 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   const rainPeriod = isRain && surfaceTemp.validSec !== null && surfaceTemp.hours !== null
     ? rainPeriodText(surfaceTemp.validSec, surfaceTemp.hours, formatTime) : null;
 
-  // --- El valor d'un punt: un toc al mapa amb la capa de temperatura o la pluja prevista, o al mapa de vent ---
+  // --- Un punt: un toc al mapa en diu el valor (amb la capa de temperatura o la pluja prevista, o al mapa de vent) i, a
+  // totes les capes, el topònim, per obrir-ne la previsió. En canviar de capa el punt es queda: es poden comparar. ---
   const probeKind: MapProbeKind | null = isWind ? 'wind' : isRain ? 'rain' : showSurfaceTemp ? 'temperature' : null;
-  const [probe, setProbe] = useState<{ lng: number; lat: number } | null>(null);
-  // Canviar de capa o de mapa treu el punt (el patró de React per ajustar l'estat quan canvia el que el determina).
-  const [probeFor, setProbeFor] = useState<MapProbeKind | null>(probeKind);
-  if (probeFor !== probeKind) {
-    setProbeFor(probeKind);
-    setProbe(null);
-  }
+  const [probe, setProbe] = useState<{ lng: number; lat: number; placement: ProbePlacement } | null>(null);
+  const canProbe = probeKind !== null || onOpenPlace !== undefined;
+  const probeHasValue = probeKind !== null;
   const showLayerMenuRef = useRef(showLayerMenu);
   useEffect(() => { showLayerMenuRef.current = showLayerMenu; }, [showLayerMenu]);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !probeKind) return;
+    if (!map || !canProbe) return;
     // Amb el menú de capes obert, el toc només el tanca (useMapLifecycle), com sempre: no hi deixa cap punt. Amb un
     // dit, després del touchstart el navegador envia un mousedown (amb el menú ja tancat): per això un termini i no
     // el darrer mousedown.
@@ -650,7 +652,11 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
         ignoreUntil = 0;
         return;
       }
-      setProbe({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+      const { lngLat: { lng, lat: tappedLat }, point: at } = e;
+      const next = { lng, lat: tappedLat, placement: probePlacement(at.x, at.y, map.getContainer().clientWidth) };
+      // On hi ha valor, un altre toc el llegeix allà. On només hi ha el botó, el treu: un toc sense voler (o un doble toc
+      // per acostar el mapa) no ha de deixar res a sobre del radar.
+      setProbe((prev) => (prev && !probeHasValue ? null : next));
     };
     map.on('mousedown', onDown);
     map.on('touchstart', onDown);
@@ -660,7 +666,7 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
       map.off('touchstart', onDown);
       map.off('click', onClick);
     };
-  }, [probeKind, mapRef, webglKey]);
+  }, [canProbe, probeHasValue, mapRef, webglKey]);
   // Es torna a llegir quan canvia el que es veu (l'hora, el model, vent o ratxes): amb la reproducció, el número
   // segueix els colors. Llegir-lo és instantani (les dades ja hi són per pintar-los).
   const probeSampler = probeKind === 'wind' ? wind.sampleAt : surfaceTemp.sampleAt;
@@ -680,6 +686,11 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
   }, [probe, probePointKey, probeSampler, probeTick]);
   // Mentre es llegeix un punt nou, res (undefined); en canviar d'hora, el valor d'abans fins que arriba el nou.
   const shownProbeValue = probeValue && probeValue.pointKey === probePointKey ? probeValue.value : undefined;
+  const probePlace = usePointPlace(mapRef, webglKey, onOpenPlace ? probe : null, lang);
+  const openProbe = probe && onOpenPlace
+    // Si el nom encara no ha arribat, sense: el busca Ara (weatherService).
+    ? () => onOpenPlace({ lat: roundLinkCoord(probe.lat), lon: roundLinkCoord(wrapLongitude(probe.lng)), name: probePlace?.name ?? '', country: probePlace?.country })
+    : undefined;
 
   // Reproducció: cada hora es queda WIND_STEP_MS un cop es veu, i a l'última s'atura (cada hora són uns 200 KB: no
   // torna a començar sola).
@@ -1013,14 +1024,18 @@ export default function RadarMap({ lat, lon, view, windOpenedAtSec, showLayerMen
               : null}
       />
 
-      {probeKind && probe && (
+      {canProbe && probe && (
         <MapProbe
           mapRef={mapRef}
           webglKey={webglKey}
           point={probe}
+          placement={probe.placement}
+          hasValue={probeHasValue}
           value={shownProbeValue}
           formatTime={formatTime}
           onRemove={() => setProbe(null)}
+          placeName={probePlace?.label}
+          onOpen={openProbe}
           rainTheme={rainTheme}
         />
       )}

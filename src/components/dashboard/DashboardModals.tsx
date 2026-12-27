@@ -7,7 +7,8 @@ import { getCurrentUV } from '../../utils/uvIndexUtils';
 import { getCurrentDewPoint } from '../../utils/weatherMath';
 import { loadSolarModal } from '../solar/preloadSolarModal';
 import { SolarModalSkeleton } from '../solar/SolarModalSkeleton';
-import { formatCoordsText } from '../../utils/placeLink';
+import { approximatePlace, formatCoordsText, isPositionOrigin } from '../../utils/placeLink';
+import type { MapPlace } from '../../utils/mapPlaceName';
 
 // Lazy loading dels modals (es manté igual)
 const DayDetailModal = lazy(() => import('../DayDetailModal'));
@@ -56,6 +57,27 @@ export const DashboardModals = () => {
 
     // Forcem el tipatge de location per corregir la pèrdua d'inferència del compilador
     const loc = weatherData.location as LocationMeta | undefined;
+
+    // El botó «Previsió» d'un punt del mapa. El lloc d'on es ve passa a ser el primer dels recents, per tornar-hi; una
+    // posició del GPS, a ~1 km: als recents seria un lloc consultat, i compartir-lo diria on és l'usuari.
+    const openMapPlace = ({ lat, lon, name, country }: MapPlace) => {
+        if (sharedPlace?.name && !flags.isFavorite(sharedPlace)) {
+            const { latitude, longitude } = isPositionOrigin(sharedPlace.origin) ? approximatePlace(sharedPlace) : sharedPlace;
+            actions.addRecent({ name: sharedPlace.name, latitude, longitude, country: sharedPlace.country });
+        }
+        const load = () => {
+            window.scrollTo(0, 0);
+            void actions.fetchWeatherByCoords(lat, lon, name, country);
+        };
+        if (!modals.showWindModal) {
+            load();
+            return;
+        }
+        // El mapa era a sobre del detall del vent, que també s'ha de tancar. Tancar-lo fa un pas enrere a l'historial
+        // (useModalHistory), i el lloc es carrega quan ja hi és: si no, aquest pas tornaria a la pestanya d'abans.
+        window.addEventListener('popstate', load, { once: true });
+        actions.setShowWindModal(false);
+    };
 
     return (
         <>
@@ -216,6 +238,7 @@ export const DashboardModals = () => {
                     timezone={weatherData.timezone}
                     utcOffsetSec={weatherData.utc_offset_seconds}
                     onClose={() => { actions.setShowRadar(false); actions.setShowWindMap(false); }}
+                    onOpenPlace={openMapPlace}
                 />
             )}
         </Suspense>

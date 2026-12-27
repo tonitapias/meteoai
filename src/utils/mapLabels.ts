@@ -11,8 +11,11 @@ import type { ExpressionSpecification, FilterSpecification, SymbolLayerSpecifica
 import type { Language } from '../translations';
 
 export const MAPBOX_STREETS_URL = 'mapbox://mapbox.mapbox-streets-v8';
+/** La font del mapa amb els noms (useMapLifecycle). */
+export const PLACE_LABEL_SOURCE = 'labels-src';
 export const MAPBOX_GLYPHS_URL = 'mapbox://fonts/mapbox/{fontstack}/{range}.pbf';
 export const PLACE_LABEL_SOURCE_LAYER = 'place_label';
+export const NATURAL_LABEL_SOURCE_LAYER = 'natural_label';
 
 type Expr = ExpressionSpecification;
 
@@ -33,6 +36,22 @@ const localName = (lang: Language): Expr => [
   ['==', ['get', 'name_script'], 'Latin'], ['get', 'name'],
   ['coalesce', ['get', localizedNameKey(lang)], ['get', 'name_en'], ['get', 'name']],
 ];
+
+/** Els camps d'un element de Mapbox Streets amb què es diu el seu nom. */
+export interface PlaceNameProps {
+  name?: unknown;
+  name_script?: unknown;
+  [key: `name_${string}`]: unknown;
+}
+
+/** El mateix que `localName`, però d'un element ja llegit (querySourceFeatures) en lloc d'una expressió d'estil. */
+export const localPlaceName = (props: PlaceNameProps, lang: Language): string | null => {
+  const names = props.name_script === 'Latin'
+    ? [props.name]
+    : [props[localizedNameKey(lang) as `name_${string}`], props.name_en, props.name];
+  const name = names.find((value) => typeof value === 'string' && value.trim() !== '');
+  return typeof name === 'string' ? name.trim() : null;
+};
 
 const regionNamesCache = new Map<Language, [string, string][]>();
 

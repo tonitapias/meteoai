@@ -291,7 +291,7 @@ export function RadarLegend({
               upper: t('legendUpperTempHint', "Un nucli tancat de blau o lila és un embossament d'aire fred")
             }[surfaceTempLevel]}
           </p>
-          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt')}</p>
+          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt i obrir-ne la previsió')}</p>
         </div>
       )}
       {/* La pluja prevista: set graons amb el llindar de cadascun, i que és del model i no del radar. */}
@@ -318,7 +318,7 @@ export function RadarLegend({
           <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-200">
             {t('legendRainForecastHint', "Previsió del model, no la imatge del radar. La neu, en mm d'aigua")}
           </p>
-          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt')}</p>
+          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt i obrir-ne la previsió')}</p>
         </div>
       )}
       {showIsobars && (
@@ -371,7 +371,7 @@ export function RadarLegend({
               {t('legendJetHint', "Per sota de 100 km/h no hi ha jet. On fa una corba cap a l'equador hi ha un tàlveg, i on es trenca s'hi pot despenjar una DANA")}
             </p>
           )}
-          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt')}</p>
+          <p className="mt-1 max-w-[14rem] whitespace-normal leading-snug text-slate-300">{t('probeHint', 'Toca el mapa per veure el valor d\'un punt i obrir-ne la previsió')}</p>
         </div>
       )}
     </div>

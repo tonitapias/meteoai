@@ -1,6 +1,6 @@
 // src/utils/mapProbe.test.ts
 import { describe, it, expect } from 'vitest';
-import { probeMainText, probeSubText, rainPeriodText, sampleRain, sampleShownWind, sampleTemperature, windFromDeg, type MapProbeValue } from './mapProbe';
+import { probeMainText, probePlacement, probeSubText, rainPeriodText, sampleRain, sampleShownWind, sampleTemperature, windFromDeg, type MapProbeValue } from './mapProbe';
 import { getCardinalLabel } from './astronomyMath';
 import type { SpeedGrid, WindGrid } from './windField';
 
@@ -141,5 +141,14 @@ describe('textos de l\'etiqueta', () => {
     expect(probeSubText({ ...wind, gust: true }, '20:00', 'en', 'Gust')).toBe(`Gust · ${getCardinalLabel(315, 'en')} · AROME · 20:00`);
     expect(probeSubText({ ...wind, fromDeg: null }, '20:00', 'ca', 'Ratxa')).toBe('AROME · 20:00');
     expect(probeSubText({ ...wind, fromDeg: 270, label: 'ECMWF', hpa: 250 }, '18:00', 'ca', 'Ratxa')).toBe(`250 hPa · ${getCardinalLabel(270, 'ca')} · ECMWF · 18:00`);
+  });
+});
+
+describe('probePlacement: el botó de la previsió no queda mai fora del mapa', () => {
+  it('al mig, a sobre i centrada; a dalt de tot, a sota; als costats, cap endins', () => {
+    expect(probePlacement(195, 300, 390)).toEqual({ below: false, align: 'center' });
+    expect(probePlacement(195, 60, 390)).toEqual({ below: true, align: 'center' });
+    expect(probePlacement(20, 300, 390)).toEqual({ below: false, align: 'left' });
+    expect(probePlacement(380, 60, 390)).toEqual({ below: true, align: 'right' });
   });
 });
