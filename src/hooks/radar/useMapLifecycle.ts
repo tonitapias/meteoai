@@ -21,6 +21,7 @@ import {
 import {
   MAPBOX_GLYPHS_URL,
   MAPBOX_STREETS_URL,
+  PLACE_LABEL_SOURCE,
   PLACE_LABEL_SOURCE_LAYER,
   PLACE_LABEL_FILTER,
   buildPlaceLabelLayout,
@@ -407,11 +408,11 @@ export function useMapLifecycle({
         // Etiquetes vectorials de Mapbox (abans raster de CARTO, que ara
         // exigeix API key: veure utils/mapLabels.ts). Manté l'id
         // `layer-labels`, que és l'àncora per sota de la qual s'insereix el radar.
-        map.addSource('labels-src', { type: 'vector', url: MAPBOX_STREETS_URL });
+        map.addSource(PLACE_LABEL_SOURCE, { type: 'vector', url: MAPBOX_STREETS_URL });
         map.addLayer({
           id: Z_LAYERS.PIS_6_UI, // layer-labels
           type: 'symbol',
-          source: 'labels-src',
+          source: PLACE_LABEL_SOURCE,
           'source-layer': PLACE_LABEL_SOURCE_LAYER,
           filter: PLACE_LABEL_FILTER,
           layout: buildPlaceLabelLayout(lang, overlaysRef.current.labels),

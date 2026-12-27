@@ -1,10 +1,20 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.93.0...v3.94.0](https://github.com/tonitapias/meteoai/compare/v3.93.0...v3.94.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.94.0...v3.95.0](https://github.com/tonitapias/meteoai/compare/v3.94.0...v3.95.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
 
-## 🛠️ Millores publicades després de la v3.94.0
+## 📍 Novetats de la v3.95.0: toca el mapa i obre la previsió d'allà
+
+- **Del mapa a la previsió.** A qualsevol capa del radar o del vent, un toc al mapa hi deixa un punt i un botó, «Previsió», amb el nom del lloc. El botó tanca el mapa i obre la pestanya Ara d'aquell punt.
+- **Amb el topònim.** De prop, el cim, el llac, el barri o el poble que tens a tocar del dit: «Pica d'Estats», «la Tosa», «la Vila de Gràcia». De lluny, o si el mapa no hi té cap nom, el municipi. Mar endins, «Previsió d'aquí».
+- **El valor, a sobre.** Amb la temperatura, el vent o la pluja prevista, l'etiqueta continua dient el valor del punt. Tocar-lo treu el punt.
+- **Per comparar capes al mateix lloc,** el punt es queda on era quan canvies de capa. Abans desapareixia.
+- **Per tornar enrere,** el lloc on eres queda el primer dels «Recents» del cercador. Si era la teva posició, s'hi desa arrodonida a 1 km.
+- **Al mar, l'hora de la costa.** Mar endins, la previsió sortia amb l'hora nàutica: davant de la Costa Brava, una hora menys que a terra, i dues a l'estiu. Ara és la de la costa més propera, i en lloc de «Local» hi diu el nom del mar («Mar Mediterrània»).
+- Als quatre idiomes.
+
+## 🛠️ Millores publicades entre la v3.94.0 i la v3.95.0
 
 - **La Foto NASA i els Focs, també amb un satèl·lit encès.** Els núvols en color, les masses d'aire i la temperatura els tapaven: al menú sortien marcats, però al mapa no es veia res. Ara la foto es veu sola: en encendre-la, la imatge de fons s'amaga, i en apagar-la torna. Si tries una imatge de fons, la foto s'apaga. Els focs van per sobre de totes les imatges.
 - **La temperatura del tercer i el quart dia, més afinada a l'Empordà i al Pirineu.** En aquelles hores, quan s'acaba l'AROME HD, la previsió sortia només del model ARPEGE, que hi fa les nits massa càlides. Ara és la mitjana d'ARPEGE, ICON i ECMWF. Comparat amb 11 estacions del Meteocat, l'error de la mínima baixa al voltant d'una quarta part, i el d'hora a hora, gairebé una cinquena part. També s'aplica a Andorra, al nord d'Espanya i a una part de França. A la resta de llocs no canvia res.

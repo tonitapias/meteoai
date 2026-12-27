@@ -386,3 +386,36 @@ describe('getAirQualityData — passada buida del CAMS Europa (tot a 0)', () => 
         expect(data.current?.european_aqi).toBeNull();
     });
 });
+
+describe('un punt del mar — tot amb l\'hora de la costa', () => {
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+        // Com Open-Meteo: mar endins, amb «auto», l'hora nàutica; als punts del voltant, la seva zona.
+        fetchMock.mockImplementation(async (url) => {
+            const params = new URL(url).searchParams;
+            const asked = params.get('timezone');
+            const body = params.get('latitude')?.includes(',')
+                ? [{ timezone: 'Etc/GMT' }, { timezone: 'Europe/Madrid' }]
+                : { ...BODY, timezone: asked === 'auto' ? 'Etc/GMT' : asked };
+            return new Response(JSON.stringify(body), { status: 200 });
+        });
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('la previsió, els models de comparació, la qualitat de l\'aire i el model regional', async () => {
+        const answers = await Promise.all([
+            getWeatherData(41.752, 3.448, 'C'),
+            getAirQualityData(41.752, 3.448),
+            getRegionalHDData(41.752, 3.448, REGIONAL_MODELS[0])
+        ]);
+        expect((answers[0] as { timezone?: string }).timezone).toBe('Europe/Madrid');
+
+        const zones = fetchMock.mock.calls.map(([url]) => new URL(url).searchParams)
+            .filter(params => !params.get('latitude')?.includes(','))
+            .map(params => params.get('timezone'));
+        expect(zones).toEqual([...Array<string>(4).fill('auto'), ...Array<string>(4).fill('Europe/Madrid')]);
+        // La costa es busca un sol cop per a totes quatre.
+        expect(fetchMock).toHaveBeenCalledTimes(9);
+    });
+});

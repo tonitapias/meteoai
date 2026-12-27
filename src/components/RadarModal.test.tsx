@@ -4,7 +4,7 @@
 // botó a la barra i el modal s'obre en el triat; per sota (o sense matchMedia, com a jsdom) hi ha les dues pestanyes.
 // El mapa és fals: aquí només compta el modal.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import RadarModal from './RadarModal';
 import { useModalHistory } from '../hooks/useModalHistory';
@@ -17,12 +17,13 @@ const mapMounts = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./RadarMap', async () => {
   const { useEffect } = await import('react');
   return {
-    default: function FakeRadarMap({ view, showLayerMenu, setShowLayerMenu, onProjectionChange, onSpanChange, zone }: { zone?: { tz: string | null; fixedOffsetSec: number }; view: string; showLayerMenu: boolean; setShowLayerMenu: (show: boolean) => void; onProjectionChange: (minutes: number) => void; onSpanChange: (span: string) => void }) {
+    default: function FakeRadarMap({ view, showLayerMenu, setShowLayerMenu, onProjectionChange, onSpanChange, onOpenPlace, zone }: { onOpenPlace?: (place: unknown) => void; zone?: { tz: string | null; fixedOffsetSec: number }; view: string; showLayerMenu: boolean; setShowLayerMenu: (show: boolean) => void; onProjectionChange: (minutes: number) => void; onSpanChange: (span: string) => void }) {
       useEffect(() => { mapMounts.count++; }, []);
       return (
         <div data-testid="radar-map" data-view={view} data-zone={zone && `${zone.tz} ${zone.fixedOffsetSec}`}>
           <button onClick={() => setShowLayerMenu(!showLayerMenu)}>{showLayerMenu ? 'Tanca les capes' : 'Obre les capes'}</button>
           {[60, 50, 0].map((m) => <button key={m} onClick={() => onProjectionChange(m)}>{`projecció ${m}`}</button>)}
+          {onOpenPlace && <button onClick={() => onOpenPlace({ lat: 42.667, lon: 1.398, name: "Pica d'Estats" })}>previsió del punt</button>}
           <button onClick={() => onSpanChange('forecast')}>temperatura a 6 dies</button>
           <button onClick={() => onSpanChange('history')}>satèl·lit de 24 h</button>
         </div>
@@ -96,6 +97,71 @@ describe('RadarModal: obrir i tancar sense bloquejar el frame', () => {
 
     await nextPaint();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('la previsió d’un punt del mapa: primer es tanca el modal i després s’obre el lloc, un sol cop', async () => {
+    const calls: string[] = [];
+    const onOpenPlace = vi.fn(() => { calls.push('obre'); });
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return open ? <RadarModal lat={41.39} lon={2.17} onClose={() => { calls.push('tanca'); setOpen(false); }} onOpenPlace={onOpenPlace} /> : null;
+    }
+    render(<StrictMode><Host /></StrictMode>);
+    await nextPaint();
+    window.history.replaceState(null, '');
+
+    const button = screen.getByRole('button', { name: 'previsió del punt' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { hidden: true })).toHaveClass('invisible');
+    expect(calls).toEqual([]);
+
+    await nextPaint();
+    expect(calls).toEqual(['tanca', 'obre']);
+    expect(onOpenPlace).toHaveBeenCalledWith({ lat: 42.667, lon: 1.398, name: "Pica d'Estats" });
+  });
+
+  it('la previsió d’un punt, amb el mapa a sobre d’un altre modal que també es tanca: la pàgina torna a tenir scroll', async () => {
+    function LockedBelow() {
+      useEffect(() => {
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = previous; };
+      }, []);
+      return null;
+    }
+    function Host() {
+      const [below, setBelow] = useState(true);
+      const [radar, setRadar] = useState(false);
+      return (
+        <>
+          <button onClick={() => setRadar(true)}>mapa de vent</button>
+          {below && <LockedBelow />}
+          {radar && <RadarModal lat={41.39} lon={2.17} onClose={() => setRadar(false)} onOpenPlace={() => setBelow(false)} />}
+        </>
+      );
+    }
+    render(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'mapa de vent' }));
+    await nextPaint();
+    window.history.replaceState(null, '');
+    fireEvent.click(screen.getByRole('button', { name: 'previsió del punt' }));
+    await nextPaint();
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('la creu no obre cap lloc', async () => {
+    const onOpenPlace = vi.fn();
+    const onClose = vi.fn();
+    const { unmount } = render(<RadarModal lat={41.39} lon={2.17} onClose={onClose} onOpenPlace={onOpenPlace} />);
+    await nextPaint();
+    window.history.replaceState(null, '');
+    fireEvent.click(screen.getByRole('button', { name: CA.closeWindow }));
+    await nextPaint();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(onOpenPlace).not.toHaveBeenCalled();
   });
 
   it('la pestanya Vent és el mateix mapa, en mode vent: no se’n munta cap altre ni cap iframe', async () => {

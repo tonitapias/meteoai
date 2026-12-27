@@ -24,6 +24,7 @@ import {
 } from "../constants/apiConfig";
 import type { RegionalModel } from "../constants/regionalModels";
 import { mergeComparisonForecast } from "../utils/comparisonForecast";
+import { withPlaceTimeZone } from "./coastTimeZone";
 
 const BASE_URL = OPEN_METEO_FORECAST_URL;
 const AIR_QUALITY_URL = import.meta.env.VITE_API_AQI_BASE || "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -193,7 +194,6 @@ export const getWeatherData = async (lat: number, lon: number, unit: 'C' | 'F'):
     const common = {
         latitude: lat.toString(),
         longitude: lon.toString(),
-        timezone: "auto",
         wind_speed_unit: "kmh",
         precipitation_unit: "mm",
         forecast_days: API_FORECAST_DAYS
@@ -212,11 +212,13 @@ export const getWeatherData = async (lat: number, lon: number, unit: 'C' | 'F'):
         models: API_COMPARISON_MODELS
     });
 
-    const primaryPromise = fetchWithRetry(`${BASE_URL}?${primaryParams.toString()}`, 'getWeatherData', FORECAST_TIMEOUT_MS)
-        .then(response => response.json() as Promise<unknown>);
-    const comparisonPromise = fetchWithRetry(`${BASE_URL}?${comparisonParams.toString()}`, 'getWeatherData:comparison', FORECAST_TIMEOUT_MS)
-        .then(response => response.json() as Promise<unknown>)
-        .catch((): null => null);
+    const request = (params: URLSearchParams, contextTag: string): Promise<unknown> => withPlaceTimeZone(lat, lon, async (timezone) => {
+        params.set('timezone', timezone);
+        const response = await fetchWithRetry(`${BASE_URL}?${params.toString()}`, contextTag, FORECAST_TIMEOUT_MS);
+        return await response.json() as unknown;
+    });
+    const primaryPromise = request(primaryParams, 'getWeatherData');
+    const comparisonPromise = request(comparisonParams, 'getWeatherData:comparison').catch((): null => null);
 
     const primaryRaw = await primaryPromise;
     const comparisonRaw = await comparisonPromise;
@@ -245,14 +247,16 @@ const requestAirQuality = async (lat: number, lon: number, domain?: 'cams_global
         latitude: lat.toString(),
         longitude: lon.toString(),
         current: PARAMS_AQI_CURRENT.join(','),
-        hourly: PARAMS_AQI_HOURLY.join(','),
-        timezone: "auto"
+        hourly: PARAMS_AQI_HOURLY.join(',')
     });
     if (domain) params.set('domains', domain);
     const contextTag = domain ? 'getAirQualityData:global' : 'getAirQualityData';
 
-    const response = await fetchWithRetry(`${AIR_QUALITY_URL}?${params.toString()}`, contextTag);
-    const rawData: unknown = await response.json();
+    const rawData = await withPlaceTimeZone(lat, lon, async (timezone) => {
+        params.set('timezone', timezone);
+        const response = await fetchWithRetry(`${AIR_QUALITY_URL}?${params.toString()}`, contextTag);
+        return await response.json() as unknown;
+    });
 
     return validateData<AirQualityData>(AirQualitySchema, rawData, contextTag);
 };
@@ -309,14 +313,16 @@ export const getRegionalHDData = async (lat: number, lon: number, model: Regiona
         current: REGIONAL_HD_CURRENT.join(','),
         hourly: REGIONAL_HD_HOURLY.join(','),
         minutely_15: "precipitation",
-        timezone: "auto",
         wind_speed_unit: "kmh",
         precipitation_unit: "mm",
         models: model.apiModelId
     });
 
-    const response = await fetchWithRetry(`${BASE_URL}?${params.toString()}`, `getRegionalHDData:${model.id}`, FORECAST_TIMEOUT_MS);
-    const rawData: unknown = await response.json();
+    const rawData = await withPlaceTimeZone(lat, lon, async (timezone) => {
+        params.set('timezone', timezone);
+        const response = await fetchWithRetry(`${BASE_URL}?${params.toString()}`, `getRegionalHDData:${model.id}`, FORECAST_TIMEOUT_MS);
+        return await response.json() as unknown;
+    });
 
     return validateData<WeatherData>(WeatherResponseSchema, rawData, 'getRegionalHDData');
 };

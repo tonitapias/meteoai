@@ -125,3 +125,16 @@ export const probeSubText = (value: MapProbeValue, time: string, lang: Language,
   parts.push(value.label, time);
   return parts.join(' · ');
 };
+
+/** On va l'etiqueta respecte del punt: a sobre i centrada, llevat que a la vora del mapa hi quedés tallada. */
+export interface ProbePlacement { below: boolean; align: 'left' | 'center' | 'right' }
+
+// L'etiqueta amb les dues files fa uns 105 px d'alt i, amb un nom llarg, 250 d'ample.
+const PROBE_ROOM_PX = 112;
+const PROBE_SIDE_PX = 125;
+
+/** `x`, `y`: el toc, en píxels del mapa; `width`: l'amplada del mapa. El botó de la previsió s'ha de poder tocar sempre. */
+export const probePlacement = (x: number, y: number, width: number): ProbePlacement => ({
+  below: y < PROBE_ROOM_PX,
+  align: x < PROBE_SIDE_PX ? 'left' : x > width - PROBE_SIDE_PX ? 'right' : 'center',
+});

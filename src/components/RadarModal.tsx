@@ -11,6 +11,7 @@ import type { MapSpan } from './radar/MapSpanToggle';
 import { useMinWidth } from './solar/useMinWidth';
 import { pushHistoryLevel, removeHistoryLevel } from '../hooks/useModalHistory';
 import { placeZone } from '../utils/placeClock';
+import type { MapPlace } from '../utils/mapPlaceName';
 
 interface RadarModalProps {
   lat: number;
@@ -21,9 +22,11 @@ interface RadarModalProps {
   timezone?: unknown;
   utcOffsetSec?: unknown;
   onClose: () => void;
+  /** Obre la previsió d'un punt tocat al mapa; es crida un cop el radar ja s'ha desmuntat. */
+  onOpenPlace?: (place: MapPlace) => void;
 }
 
-export default function RadarModal({ lat, lon, initialView = 'radar', timezone, utcOffsetSec, onClose }: RadarModalProps) {
+export default function RadarModal({ lat, lon, initialView = 'radar', timezone, utcOffsetSec, onClose, onOpenPlace }: RadarModalProps) {
   const { t } = useTranslation();
   const zone = useMemo(() => placeZone(timezone, utcOffsetSec), [timezone, utcOffsetSec]);
   
@@ -45,6 +48,8 @@ export default function RadarModal({ lat, lon, initialView = 'radar', timezone, 
   const panelId = useId();
   const tabIdPrefix = useId();
   const onCloseRef = useRef(onClose);
+  const onOpenPlaceRef = useRef(onOpenPlace);
+  const placeToOpenRef = useRef<MapPlace | null>(null);
   // Focus dins el diàleg i Tab que hi dona la volta, com «Com funciona» (auditoria d'UX del 16/11/2026, M7).
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(true, dialogRef);
@@ -55,7 +60,8 @@ export default function RadarModal({ lat, lon, initialView = 'radar', timezone, 
   
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    onOpenPlaceRef.current = onOpenPlace;
+  }, [onClose, onOpenPlace]);
 
   // INP: el mapa (new mapboxgl.Map i els seus primers frames) es munta un cop pintada la carcassa. Si es muntava amb
   // el modal, React el creava dins del mateix clic i no es veia res fins al cap de ~350 ms al PC (0,6-0,8 s amb la CPU
@@ -89,6 +95,14 @@ export default function RadarModal({ lat, lon, initialView = 'radar', timezone, 
       closeAfterPaint();
     }
   }, [closeAfterPaint]);
+
+  // «Previsió · Pica d'Estats»: el mapa es tanca com amb la creu i el lloc es carrega després, amb l'historial ja a la
+  // seva entrada (la URL del lloc nou s'escriu a la del tauler, no a la del mapa).
+  const openPlace = useCallback((place: MapPlace) => {
+    if (placeToOpenRef.current) return;
+    placeToOpenRef.current = place;
+    handleFullClose();
+  }, [handleFullClose]);
 
   // Risc Zero: Cicle de vida de la History API.
   // El pushState és idempotent (només l'apliquem si encara no hi som) perquè
@@ -169,6 +183,13 @@ export default function RadarModal({ lat, lon, initialView = 'radar', timezone, 
     }
   }, [showLayerMenu]);
 
+  // El lloc triat al mapa s'obre quan el radar ja no hi és. Va després de l'efecte de l'scroll (la neteja segueix l'ordre): si
+  // a sota hi ha un altre modal (el detall del vent) que també s'ha de tancar, aquest ha de ser l'últim que torna l'scroll a
+  // la pàgina. Tancats alhora, el radar el deixava com l'havia trobat: bloquejat.
+  useEffect(() => () => {
+    if (placeToOpenRef.current) onOpenPlaceRef.current?.(placeToOpenRef.current);
+  }, []);
+
   const isRadar = activeView === 'radar';
   
   const MATRIX_BG = `absolute inset-0 z-0 opacity-[0.04] pointer-events-none bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:16px_16px]`;
@@ -233,6 +254,7 @@ export default function RadarModal({ lat, lon, initialView = 'radar', timezone, 
                  setShowLayerMenu={setShowLayerMenu}
                  onProjectionChange={setProjectionMinutes}
                  onSpanChange={setRadarSpan}
+                 onOpenPlace={onOpenPlace && openPlace}
                  zone={zone}
                />
              )}

@@ -1,7 +1,8 @@
 // src/services/geocodingService.ts
 import * as Sentry from "@sentry/react";
-import { Language } from '../translations';
+import { TRANSLATIONS, type Language } from '../translations';
 import { fetchWithTimeout } from '../utils/networkUtils';
+import { seaNameOf } from '../utils/seaName';
 
 // TIPUS EXPORTABLES (Per usar al Header)
 export interface GeoSearchResult {
@@ -16,12 +17,40 @@ export interface GeoSearchResult {
 export interface GeocodeResult {
   city: string;
   country: string;
+  /** Mar endins, sense país: `city` és el nom del mar. */
+  atSea?: boolean;
 }
 
 // CONFIGURACIÓ
 const GEO_API_URL = import.meta.env.VITE_API_GEOCODING || "https://api.bigdatacloud.net/data/reverse-geocode-client";
 const SEARCH_API_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const GEO_TIMEOUT_MS = 2000; 
+
+interface ReverseGeocodeData {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+}
+
+const fetchReverseGeocode = async (lat: number, lon: number, lang: Language): Promise<ReverseGeocodeData | null> => {
+  const response = await Promise.race([
+    fetch(`${GEO_API_URL}?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`),
+    new Promise<Response>((_, reject) => 
+      setTimeout(() => reject(new Error('timeout')), GEO_TIMEOUT_MS)
+    )
+  ]);
+
+  if (!response || !response.ok) throw new Error('API Error');
+
+  return await response.json() as ReverseGeocodeData | null;
+};
+
+/** «Mar Mediterrània»; si el servei no en diu el nom, «Al mar». */
+const seaLabel = (data: ReverseGeocodeData, lang: Language): string => {
+  const name = seaNameOf(data);
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : TRANSLATIONS[lang].atSea;
+};
 
 /**
  * Servei de geocodificació inversa (Coords -> Nom Ciutat)
@@ -35,17 +64,11 @@ export const reverseGeocode = async (
   const FALLBACK: GeocodeResult = { city: "Ubicació actual", country: "Local" };
 
   try {
-    const response = await Promise.race([
-      fetch(`${GEO_API_URL}?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`),
-      new Promise<Response>((_, reject) => 
-        setTimeout(() => reject(new Error('timeout')), GEO_TIMEOUT_MS)
-      )
-    ]);
+    const data = await fetchReverseGeocode(lat, lon, lang);
 
-    if (!response || !response.ok) throw new Error('API Error');
+    // Mar endins no hi ha país, i la localitat hi és la zona econòmica («Exclusive economic zone of Spain»).
+    if (data && !data.countryName) return { city: seaLabel(data, lang), country: TRANSLATIONS[lang].atSea, atSea: true };
 
-    const data = await response.json();
-    
     // Normalització de dades amb Optional Chaining per seguretat extra
     return {
       city: data?.city || data?.locality || data?.principalSubdivision || "Ubicació desconeguda",
@@ -54,6 +77,23 @@ export const reverseGeocode = async (
   } catch (error) {
     console.warn("Geocoding service unavailable (using fallback):", error);
     return FALLBACK;
+  }
+};
+
+/**
+ * El municipi d'un punt del mapa; mar endins, on no hi ha país, el nom del mar (`atSea`). null si no en sap el nom o no
+ * respon.
+ */
+export const reverseMunicipality = async (lat: number, lon: number, lang: Language): Promise<GeocodeResult | null> => {
+  try {
+    const data = await fetchReverseGeocode(lat, lon, lang);
+    if (!data) return null;
+    if (!data.countryName) return { city: seaLabel(data, lang), country: TRANSLATIONS[lang].atSea, atSea: true };
+    const city = data.city || data.locality || data.principalSubdivision;
+    return city ? { city, country: data.countryName } : null;
+  } catch (error) {
+    console.warn("Geocoding service unavailable (map point without a name):", error);
+    return null;
   }
 };
 

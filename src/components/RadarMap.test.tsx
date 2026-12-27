@@ -109,6 +109,14 @@ vi.mock('mapbox-gl', () => {
       const { lng, lat } = this.center;
       return { getWest: () => lng - half, getEast: () => lng + half, getSouth: () => lat - half / 2, getNorth: () => lat + half / 2 };
     }
+    getLayoutProperty(id: string, k: string) { return this.getLayer(id)?.layout[k]; }
+    getContainer() { return { clientWidth: 390 }; }
+    // 6000 px per grau: el mapa de prop (cap a z11,5).
+    project([lng, lat]: [number, number]) { return { x: lng * 6000, y: -lat * 6000 }; }
+    // Els noms del mapa (Mapbox Streets), només si alguna capa visible en fa servir la font, com el Mapbox de debò.
+    querySourceFeatures(source: string, { sourceLayer }: { sourceLayer: string }) {
+      return this.getLayer('point-names') && source === 'labels-src' ? mapNames.features.filter((f) => f.sourceLayer === sourceLayer) : [];
+    }
     setFog() { this.counters.setFog++; }
     setLights() {}
     setTerrain(t: unknown) { this.counters.setTerrain++; this.lastTerrain = t; }
@@ -130,6 +138,8 @@ vi.mock('mapbox-gl', () => {
   const mapboxgl = { Map: FakeMap, NavigationControl: Control, GeolocateControl: Control, Marker: FakeMarker, accessToken: '' };
   return { default: mapboxgl };
 });
+
+const mapNames = vi.hoisted(() => ({ features: [] as { sourceLayer: string; geometry: unknown; properties: Record<string, unknown> }[] }));
 
 // LibreWXR "encallat" (useRadarSources): sense tessel·les reals a jsdom, el
 // canvi entre la primera i l'última imatge el dona la prova. Per defecte, no
@@ -692,7 +702,7 @@ describe('RadarMap', () => {
     const tap = async (lng: number, lat: number) => {
       await act(async () => {
         map.emit('mousedown');
-        map.emit('click', { lngLat: { lng, lat } });
+        map.emit('click', { lngLat: { lng, lat }, point: { x: 200, y: 300 } });
         await sleep(10);
       });
     };
@@ -735,6 +745,126 @@ describe('RadarMap', () => {
     await tap(2.2, 41.5);
     expect(screen.queryByTestId('map-probe')).toBeNull();
     windProbe.sampleAt.mockReset();
+  });
+
+  describe('el botó «Previsió» d\'un punt del mapa', () => {
+    const PICA = { lng: 1.398, lat: 42.667 };
+    const peak = { sourceLayer: 'natural_label', geometry: { type: 'Point', coordinates: [1.3981, 42.667] },
+      properties: { name: "Pica d'Estats / Pique d'Estats", name_script: 'Latin', class: 'landform', iso_3166_1: 'ES' } };
+    const props = { lat: 41.4, lon: 2.17, windOpenedAtSec: 0, showLayerMenu: false, setShowLayerMenu: () => {} };
+    const onOpenPlace = vi.fn();
+    const municipality = vi.fn();
+    const open = (view: 'radar' | 'wind') => <RadarMap {...props} view={view} onOpenPlace={onOpenPlace} />;
+    const mount = async (view: 'radar' | 'wind' = 'radar') => {
+      const { rerender } = render(open(view));
+      const map = maps()[maps().length - 1];
+      await act(async () => { map.emit('load'); await sleep(20); });
+      map.zoom = 11.5;
+      return { map, show: async (next: 'radar' | 'wind') => { rerender(open(next)); await act(async () => { await sleep(10); }); } };
+    };
+    /** Un toc i, si no es diu el contrari, l'estona que triga el nom (el mapa pinta un fotograma). */
+    const tap = async (map: FakeMapInstance, at = PICA, waitMs = 400, point = { x: 200, y: 300 }) => {
+      await act(async () => {
+        map.emit('mousedown');
+        map.emit('click', { lngLat: at, point });
+        await sleep(10);
+      });
+      await act(async () => {
+        map.emit('render');
+        await sleep(waitMs);
+      });
+    };
+    const button = () => screen.queryByTestId('map-probe-open');
+
+    beforeEach(() => {
+      mapNames.features = [peak];
+      onOpenPlace.mockClear();
+      municipality.mockReset().mockResolvedValue({ city: 'Alins', countryName: 'Espanya' });
+      const others = globalThis.fetch;
+      vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+        (String(url).includes('reverse-geocode') ? new Response(JSON.stringify(await municipality(String(url)))) : others(url))));
+    });
+
+    it('amb el radar en directe, un toc diu el topònim del mapa, sense valor, i en tocar-lo l\'obre', async () => {
+      const { map } = await mount();
+      await tap(map);
+      expect(button()).toHaveTextContent(`${CA.probeForecast}Pica d'Estats`);
+      expect(button()).toHaveAccessibleName(`${CA.probeForecast}: Pica d'Estats`);
+      expect(screen.queryByTestId('map-probe')).toBeNull();
+      expect(municipality).not.toHaveBeenCalled();
+      // Un cop llegit el nom, el mapa no continua baixant noms.
+      expect(map.layers.some((l) => l.id === 'point-names')).toBe(false);
+      fireEvent.click(button()!);
+      expect(onOpenPlace).toHaveBeenCalledWith({ lat: 42.667, lon: 1.398, name: "Pica d'Estats", country: 'Espanya' });
+    });
+
+    it('sense cap nom a tocar, el municipi; al mar, «Previsió d\'aquí», i s\'obre amb les coordenades i el nom del mar', async () => {
+      mapNames.features = [];
+      const { map } = await mount();
+      await tap(map);
+      expect(button()).toHaveTextContent(`${CA.probeForecast}Alins`);
+      await tap(map); // es treu
+      municipality.mockResolvedValue({ city: '', locality: 'Exclusive economic zone of Spain', countryName: '', localityInfo: { informative: [{ name: 'mar Mediterrània' }] } });
+      await tap(map, { lng: 3.45, lat: 41.75 });
+      expect(button()).toHaveTextContent(CA.probeForecastHere);
+      fireEvent.click(button()!);
+      expect(onOpenPlace).toHaveBeenLastCalledWith({ lat: 41.75, lon: 3.45, name: '41.750, 3.450', country: 'Mar Mediterrània' });
+    });
+
+    it('de lluny, sense les «Etiquetes», el municipi, sense baixar els noms del mapa; amb les etiquetes, que ja hi són, els del mapa', async () => {
+      const { map } = await mount();
+      map.zoom = 7;
+      const added = vi.spyOn(map as unknown as { addLayer: () => void }, 'addLayer');
+      await tap(map);
+      expect(button()).toHaveTextContent('Alins');
+      expect(added).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'point-names' }));
+      await tap(map); // es treu
+      layer(map, 'layer-labels')!.layout.visibility = 'visible';
+      await tap(map, { lng: 1.3982, lat: 42.667 });
+      expect(button()).toHaveTextContent("Pica d'Estats");
+    });
+
+    it('es pot obrir abans que arribi el nom: el busca Ara', async () => {
+      const { map } = await mount();
+      await tap(map, PICA, 0);
+      expect(button()).toHaveTextContent(CA.probeForecastHere);
+      fireEvent.click(button()!);
+      expect(onOpenPlace).toHaveBeenCalledWith({ lat: 42.667, lon: 1.398, name: '', country: undefined });
+    });
+
+    it('on no hi ha valor, un altre toc el treu; un doble toc no deixa res ni demana cap nom', async () => {
+      mapNames.features = [];
+      const { map } = await mount();
+      await tap(map, PICA, 0);
+      expect(button()).not.toBeNull();
+      await tap(map, { lng: 2, lat: 42 });
+      expect(button()).toBeNull();
+      expect(municipality).not.toHaveBeenCalled();
+    });
+
+    it('al vent, les dues files; en passar al radar el punt es queda, amb el nom i sense el valor', async () => {
+      windProbe.sampleAt.mockResolvedValue({ kind: 'wind', kmh: 23.4, fromDeg: 315, gust: false, label: 'AROME', validSec: T0 });
+      const { map, show } = await mount('wind');
+      await tap(map);
+      expect(screen.getByTestId('map-probe')).toHaveTextContent('23 km/h');
+      expect(button()).toHaveTextContent("Pica d'Estats");
+      await show('radar');
+      expect(screen.queryByTestId('map-probe')).toBeNull();
+      expect(button()).toHaveTextContent("Pica d'Estats");
+      await show('wind');
+      expect(screen.getByTestId('map-probe')).toHaveTextContent('23 km/h');
+      // Tocar el valor treu el punt sencer.
+      await act(async () => { fireEvent.click(screen.getByTestId('map-probe')); await sleep(10); });
+      expect(button()).toBeNull();
+      expect(onOpenPlace).not.toHaveBeenCalled();
+      windProbe.sampleAt.mockReset();
+    });
+
+    it('a la vora de dalt, l\'etiqueta va a sota del punt', async () => {
+      const { map } = await mount();
+      await tap(map, PICA, 0, { x: 20, y: 40 });
+      expect(button()!.parentElement!.className).toMatch(/(^| )top-3 .*-left-3\.5/);
+    });
   });
 
   it('la barra del vent diu, al lloc, el mateix que el mapa; mentre es llegeix una altra hora, no hi deixa la d\'abans', async () => {

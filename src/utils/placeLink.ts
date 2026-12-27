@@ -212,6 +212,9 @@ const coordText = (value: number): string => roundLinkCoord(value).toFixed(5);
 /** "41.98315, 2.82493" */
 export const formatCoordsText = (lat: number, lon: number): string => `${coordText(lat)}, ${coordText(lon)}`;
 
+/** "41.752, 3.448": el títol d'un punt del mar, on no hi ha cap topònim. A uns 100 m. */
+export const shortCoordsText = (lat: number, lon: number): string => `${lat.toFixed(3)}, ${lon.toFixed(3)}`;
+
 /** Enllaç de Google Maps (Maps URLs, sense clau) que marca el punt. */
 export const googleMapsLink = (lat: number, lon: number): string =>
     `https://www.google.com/maps/search/?api=1&query=${coordText(lat)},${coordText(lon)}`;
