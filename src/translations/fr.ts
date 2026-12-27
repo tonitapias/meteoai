@@ -36,6 +36,7 @@ export const fr = {
   probeLoading: "Chargement…",
   probeRemove: "Retirer la valeur",
   probeHint: "Touchez la carte pour voir la valeur d'un point",
+  atSea: "En mer",
   mapLoadingWind: "Chargement du vent…",
   mapLoadingGusts: "Chargement des rafales…",
   mapLoadingJet: "Chargement du courant-jet…",

@@ -34,6 +34,7 @@ export const ca = {
   probeLoading: "Carregant…",
   probeRemove: "Treu el valor",
   probeHint: "Toca el mapa per veure el valor d'un punt",
+  atSea: "Al mar",
   mapLoadingWind: "Carregant el vent…",
   mapLoadingGusts: "Carregant les ratxes…",
   mapLoadingJet: "Carregant el corrent en jet…",

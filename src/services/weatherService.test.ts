@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchAllWeatherData } from './weatherService';
 import { getWeatherData, getAirQualityData } from './weatherApi';
+import { reverseGeocode } from './geocodingService';
 import type { AirQualityData, WeatherData } from '../types/weather';
 
 vi.mock('@sentry/react', () => ({ captureException: vi.fn() }));
@@ -49,5 +50,24 @@ describe('fetchAllWeatherData — qualitat de l\'aire', () => {
         vi.mocked(getAirQualityData).mockResolvedValue(null as unknown as AirQualityData);
 
         await expect(fetchAllWeatherData(41.98, 2.82, 'C', 'ca', 'Girona', 'ES')).rejects.toThrow('Failed to fetch');
+    });
+});
+
+describe('fetchAllWeatherData — el nom d\'un punt del mar', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getWeatherData).mockResolvedValue(WEATHER);
+        vi.mocked(getAirQualityData).mockResolvedValue(null as unknown as AirQualityData);
+        vi.mocked(reverseGeocode).mockResolvedValue({ city: 'Mar Mediterrània', country: 'Al mar', atSea: true });
+    });
+
+    it('triat al mapa o amb un enllaç sense nom: les coordenades, amb el mar en lloc del país', async () => {
+        const result = await fetchAllWeatherData(41.75152, 3.44758, 'C', 'ca', '');
+        expect(result.geoData).toEqual({ city: '41.752, 3.448', country: 'Mar Mediterrània' });
+    });
+
+    it('amb el GPS, el nom del mar: les coordenades no van al títol, que també es comparteix', async () => {
+        const result = await fetchAllWeatherData(41.75152, 3.44758, 'C', 'ca', 'La Meva Ubicació');
+        expect(result.geoData).toMatchObject({ city: 'Mar Mediterrània', country: 'Al mar' });
     });
 });

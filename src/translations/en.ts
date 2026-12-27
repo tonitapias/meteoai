@@ -36,6 +36,7 @@ export const en = {
   probeLoading: "Loading…",
   probeRemove: "Remove value",
   probeHint: "Tap the map to see the value at a point",
+  atSea: "At sea",
   mapLoadingWind: "Loading wind…",
   mapLoadingGusts: "Loading gusts…",
   mapLoadingJet: "Loading the jet stream…",

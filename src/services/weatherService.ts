@@ -6,6 +6,7 @@ import type { Language } from '../translations';
 import type { WeatherUnit } from '../utils/formatters';
 import type { AirQualityData, WeatherData } from '../types/weather';
 import { SENTRY_TAGS } from '../constants/errorConstants';
+import { shortCoordsText } from '../utils/placeLink';
 
 // Definim la interfície de resposta
 export interface FetchResult {
@@ -43,7 +44,10 @@ export const fetchAllWeatherData = async (
       // 2. Lògica condicional per al nom de la ubicació
       // Si és "La Meva Ubicació" (GPS), fem geocoding invers. Si no, usem el text proporcionat.
       const namePromise: Promise<GeocodeResult> = (locationName === "La Meva Ubicació" || !locationName) 
-        ? reverseGeocode(lat, lon, lang)
+        ? reverseGeocode(lat, lon, lang).then((place): GeocodeResult => (
+            // Un punt del mar triat al mapa o amb un enllaç sense nom: les coordenades, i el mar en lloc del país (com
+            // mapPlaceName.seaPointPlace). Amb el GPS no: el títol va al missatge de compartir, i ha de ser el nom del mar.
+            place.atSea && !locationName ? { city: shortCoordsText(lat, lon), country: place.city } : place))
         : Promise.resolve({ city: locationName || "Ubicació actual", country: country || "Local" });
 
       // 3. Esperem la previsió i el nom (la qualitat de l'aire continua pel seu compte)
