@@ -173,7 +173,8 @@ const OfficialAlertBanner = ({ lat, lon, lang, timeZone, nowMs }: OfficialAlertB
                 </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 relative z-10 pl-9 sm:pl-[2.375rem]">
+            {/* Si la font i el botó no caben en una línia, el botó baixa: en francès sortia de la targeta, amb la fletxa tallada. */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 relative z-10 pl-9 sm:pl-[2.375rem]">
                 {isSafeExternalUrl(top.sourceUrl) ? (
                     <a
                         href={top.sourceUrl}
@@ -193,7 +194,7 @@ const OfficialAlertBanner = ({ lat, lon, lang, timeZone, nowMs }: OfficialAlertB
                         type="button"
                         onClick={() => setExpanded((v) => !v)}
                         aria-expanded={expanded}
-                        className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-mono opacity-70 hover:opacity-100 transition-opacity shrink-0"
+                        className="ml-auto inline-flex items-center gap-1 text-right text-[10px] sm:text-xs font-mono opacity-70 hover:opacity-100 transition-opacity"
                     >
                         {(expanded ? ui.hideAlerts : ui.moreAlerts.replace('{n}', String(rest.length)))}
                         <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
