@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import OfficialAlertBanner from './OfficialAlertBanner';
 import type { OfficialAlert } from '../services/alertsApi';
+import type { AlertSource } from '../utils/alertSources';
+import type { Language } from '../translations';
 
-const mockAlerts: { current: OfficialAlert[] } = { current: [] };
+const mockAlerts: { current: OfficialAlert[]; unavailableSource: AlertSource | null } = { current: [], unavailableSource: null };
 vi.mock('../hooks/useOfficialAlerts', () => ({
-    useOfficialAlerts: () => ({ alerts: mockAlerts.current }),
+    useOfficialAlerts: () => ({ alerts: mockAlerts.current, unavailableSource: mockAlerts.unavailableSource }),
 }));
 
 // L'avís de vent del Gironès del 17/11/2026 tal com el torna ara el proxy (auditoria d'UX, segona volta, N1).
@@ -68,5 +70,34 @@ describe('OfficialAlertBanner: quan val l\'avís', () => {
         mockAlerts.current = [GIRONES];
         render(<OfficialAlertBanner lang="ca" timeZone="Mart/Olympus" nowMs={NOW} />);
         expect(screen.getByTestId('official-alert-when')).toHaveTextContent(/^De dt\. \d\d:\d\d a dt\. \d\d:\d\d$/);
+    });
+});
+
+describe("OfficialAlertBanner: no s'han pogut consultar els avisos", () => {
+    beforeEach(() => { mockAlerts.current = []; mockAlerts.unavailableSource = null; });
+
+    it('sense avisos i amb la font que respon, no surt res', () => {
+        const { container } = render(<OfficialAlertBanner lang="ca" timeZone={MADRID} nowMs={NOW} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it.each<[Language, string, string]>([
+        ['ca', "No s'han pogut consultar els avisos oficials. Pot ser que n'hi hagi de vigents.", 'Font: AEMET'],
+        ['es', 'No se han podido consultar los avisos oficiales. Puede que haya alguno vigente.', 'Fuente: AEMET'],
+        ['en', 'Official alerts could not be checked. Some may be in force.', 'Source: AEMET'],
+        ['fr', "Les alertes officielles n'ont pas pu être consultées. Certaines sont peut-être en vigueur.", 'Source: AEMET'],
+    ])("en %s, ho diu i enllaça els avisos de la font", (lang, text, source) => {
+        mockAlerts.unavailableSource = 'aemet';
+        render(<OfficialAlertBanner lang={lang} timeZone={MADRID} nowMs={NOW} />);
+        expect(screen.getByTestId('official-alerts-unavailable')).toHaveTextContent(text);
+        expect(screen.getByRole('link', { name: source })).toHaveAttribute('href', 'https://www.aemet.es/es/eltiempo/prediccion/avisos');
+    });
+
+    it("si l'últim avís ja s'ha acabat i la font no respon, també ho diu", () => {
+        mockAlerts.current = [GIRONES];
+        mockAlerts.unavailableSource = 'meteocat';
+        render(<OfficialAlertBanner lang="ca" timeZone={MADRID} nowMs={Date.parse('2026-11-18T09:00:00+01:00')} />);
+        expect(screen.queryByText('Vent')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Font: Meteocat' })).toBeInTheDocument();
     });
 });

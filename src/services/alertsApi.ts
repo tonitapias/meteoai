@@ -3,25 +3,20 @@ import * as Sentry from "@sentry/react";
 import { fetchWithTimeout } from "../utils/networkUtils";
 import { SENTRY_TAGS } from "../constants/errorConstants";
 import { fetchWorker } from "./workerBase";
+import type { AlertSource } from "../utils/alertSources";
 import type { Language } from "../translations";
 
 // Fonts actives: NWS (EUA, sense clau, JSON directe), AEMET (Espanya, via
-// el proxy — cal clau), Météo-França (via el proxy, sense clau: mirall
-// públic Opendatasoft + l'API geogràfica oficial del govern francès),
-// Meteocat (Catalunya, via el proxy — cal clau de la Generalitat), IPMA
-// (Portugal, via el proxy, sense clau: JSON obert amb la seva pròpia
-// referència geogràfica), DWD (Alemanya, via el proxy, sense clau: el
-// mateix JSON pla que fa servir l'app oficial, referenciat geogràficament
-// amb un mirall públic Opendatasoft dels districtes alemanys) i Protezione
-// Civile (Itàlia, via el proxy, sense clau: TopoJSON oficial de 156 zones
-// d'avís, publicat diàriament al GitHub del Dipartimento).
+// el proxy: OpenData amb clau i, si falla, el fitxer públic del seu web),
+// Météo-França (via el proxy, sense clau: mirall públic Opendatasoft + l'API
+// geogràfica oficial del govern francès), Meteocat (Catalunya, via el proxy —
+// cal clau de la Generalitat), IPMA (Portugal, via el proxy, sense clau: JSON
+// obert amb la seva pròpia referència geogràfica), DWD (Alemanya, via el proxy,
+// sense clau: el GeoServer oficial i, si falla, Bright Sky, que serveix les
+// dades obertes de DWD) i Protezione Civile (Itàlia, via el proxy, sense clau:
+// TopoJSON oficial de 156 zones d'avís, publicat diàriament al GitHub del
+// Dipartimento).
 const NWS_ALERTS_URL = "https://api.weather.gov/alerts/active";
-const AEMET_PROXY_PATH = "/aemet-alerts";
-const METEOFRANCE_PROXY_PATH = "/meteofrance-alerts";
-const METEOCAT_PROXY_PATH = "/meteocat-alerts";
-const IPMA_PROXY_PATH = "/ipma-alerts";
-const DWD_PROXY_PATH = "/dwd-alerts";
-const ITALY_PROXY_PATH = "/italy-alerts";
 const TRANSLATE_PROXY_PATH = "/translate-alert";
 const TIMEOUT_MS = 6000;
 const TRANSLATE_TIMEOUT_MS = 10000;
@@ -96,6 +91,27 @@ export interface OfficialAlert {
     threshold?: string | null;
 }
 
+// Què ha respost una font. `unavailable`: no s'ha pogut consultar, i llavors una
+// llista buida no vol dir que no hi hagi cap avís.
+export interface SourceAlerts {
+    alerts: OfficialAlert[];
+    unavailable: boolean;
+}
+
+export interface OfficialAlertsResult {
+    alerts: OfficialAlert[];
+    /** Les fonts que no s'han pogut consultar. */
+    unavailable: AlertSource[];
+}
+
+const NO_ALERTS: SourceAlerts = { alerts: [], unavailable: false };
+const UNAVAILABLE: SourceAlerts = { alerts: [], unavailable: true };
+
+// El proxy respon 200 i una llista buida també quan la font oficial no li
+// contesta; la diferència va en aquesta capçalera (meteoai-proxy,
+// alertsUnavailable).
+const ALERTS_STATUS_HEADER = 'X-Alerts-Status';
+
 const optionalString = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = {
@@ -125,10 +141,21 @@ const parseFeature = (feature: unknown): OfficialAlert | null => {
     };
 };
 
-// Retorna sempre un array (mai llança): l'absència d'alertes, o de cobertura
-// en aquest punt del planeta, no és un error de l'aplicació.
-export const getOfficialAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinUsaBoundingBox(lat, lon)) return [];
+const bySeverity = (a: OfficialAlert, b: OfficialAlert): number => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
+
+// Un temps esgotat és habitual (poca cobertura) i no va a Sentry; la resta sí.
+const reportAlertsError = (err: unknown, source: AlertSource, lat: number, lon: number): void => {
+    if (err instanceof Error && err.name === 'AbortError') return;
+    Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
+        tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source },
+        extra: { lat, lon }
+    });
+};
+
+// Mai llança: l'absència d'alertes, o de cobertura en aquest punt del planeta,
+// no és un error de l'aplicació. Si no s'ha pogut consultar, `unavailable`.
+export const getNwsAlerts = async (lat: number, lon: number): Promise<SourceAlerts> => {
+    if (!isWithinUsaBoundingBox(lat, lon)) return NO_ALERTS;
 
     const url = `${NWS_ALERTS_URL}?point=${lat.toFixed(4)},${lon.toFixed(4)}`;
 
@@ -138,28 +165,21 @@ export const getOfficialAlerts = async (lat: number, lon: number): Promise<Offic
         // Per si la capsa deixa passar un punt just fora de la cobertura real
         // (territoris no coberts dins la mateixa capsa, p.ex.): la pròpia API
         // respon 400 "out of bounds". No és un error, és l'esperat.
-        if (response.status === 400) return [];
+        if (response.status === 400) return NO_ALERTS;
         if (!response.ok) throw new Error(`NWS Alerts API Error: ${response.status}`);
 
         const data: unknown = await response.json();
-        const features = Array.isArray((data as Record<string, unknown>)?.features)
-            ? (data as Record<string, unknown>).features as unknown[]
-            : [];
+        const features = (data as Record<string, unknown> | null)?.features;
+        if (!Array.isArray(features)) throw new Error("NWS Alerts API: la resposta no porta 'features'");
 
-        return features
-            .map(parseFeature)
-            .filter((a): a is OfficialAlert => a !== null)
-            .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+        return {
+            alerts: features.map(parseFeature).filter((a): a is OfficialAlert => a !== null).sort(bySeverity),
+            unavailable: false
+        };
 
     } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API },
-                extra: { lat, lon }
-            });
-        }
-        return [];
+        reportAlertsError(err, 'nws', lat, lon);
+        return UNAVAILABLE;
     }
 };
 
@@ -167,10 +187,8 @@ export const getOfficialAlerts = async (lat: number, lon: number): Promise<Offic
 // pre-parsades i filtrades pel proxy (Worker): la resposta té la mateixa
 // forma que OfficialAlert, no cal cap mapeig complet aquí — compartit per
 // totes les fonts basades en proxy.
-const parseProxyAlertResponse = (data: unknown): OfficialAlert[] => {
-    if (!Array.isArray(data)) return [];
-
-    return data
+const parseProxyAlertResponse = (data: unknown[]): OfficialAlert[] =>
+    data
         .filter((item): item is Record<string, unknown> =>
             !!item && typeof item === 'object' &&
             typeof (item as Record<string, unknown>).event === 'string' &&
@@ -200,164 +218,40 @@ const parseProxyAlertResponse = (data: unknown): OfficialAlert[] => {
                 threshold: optionalString(item.threshold),
             };
         });
+
+// El proxy ja fa tot el filtratge geogràfic (municipi, comarca, departament,
+// zona o polígon segons la font). Cada font dona el text en la seva llengua;
+// només AEMET en té dues (es/en) i per això rep `lang`.
+type ProxySource = Exclude<AlertSource, 'nws'>;
+
+const PROXY_SOURCES: Record<ProxySource, { path: string; label: string; covers: (lat: number, lon: number) => boolean }> = {
+    aemet: { path: '/aemet-alerts', label: 'AEMET', covers: isWithinSpainBoundingBox },
+    meteocat: { path: '/meteocat-alerts', label: 'Meteocat', covers: isWithinCataloniaBoundingBox },
+    meteofrance: { path: '/meteofrance-alerts', label: 'Météo-France', covers: isWithinFranceBoundingBox },
+    ipma: { path: '/ipma-alerts', label: 'IPMA', covers: isWithinPortugalBoundingBox },
+    dwd: { path: '/dwd-alerts', label: 'DWD', covers: isWithinGermanyBoundingBox },
+    italy: { path: '/italy-alerts', label: 'Italy', covers: isWithinItalyBoundingBox }
 };
 
-export const getAemetAlerts = async (lat: number, lon: number, lang: Language): Promise<OfficialAlert[]> => {
-    if (!isWithinSpainBoundingBox(lat, lon)) return [];
+export const getProxyAlerts = async (source: ProxySource, lat: number, lon: number, lang: Language): Promise<SourceAlerts> => {
+    const { path, label, covers } = PROXY_SOURCES[source];
+    if (!covers(lat, lon)) return NO_ALERTS;
 
-    const url = `${AEMET_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&lang=${lang}`;
+    const langParam = source === 'aemet' ? `&lang=${lang}` : '';
+    const url = `${path}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${langParam}`;
 
     try {
         const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`AEMET Proxy Error: ${response.status}`);
+        if (!response.ok) throw new Error(`${label} Proxy Error: ${response.status}`);
+        if (response.headers.get(ALERTS_STATUS_HEADER) === 'unavailable') return UNAVAILABLE;
 
         const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+        if (!Array.isArray(data)) throw new Error(`${label} Proxy Error: la resposta no és una llista`);
+        return { alerts: parseProxyAlertResponse(data).sort(bySeverity), unavailable: false };
 
     } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'aemet' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
-    }
-};
-
-// Météo-França sempre respon en francès natiu (el mirall de vigilància no
-// dona text lliure traduït): el proxy ja fa el filtratge geogràfic (via
-// l'API de departaments del govern francès), no cal 'lang' aquí.
-export const getMeteoFranceAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinFranceBoundingBox(lat, lon)) return [];
-
-    const url = `${METEOFRANCE_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-
-    try {
-        const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`Météo-France Proxy Error: ${response.status}`);
-
-        const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-    } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'meteofrance' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
-    }
-};
-
-// Meteocat sempre respon en català natiu (SMP no dona text lliure traduït):
-// el proxy ja fa tot el filtratge geogràfic (municipi més proper -> comarca),
-// no cal 'lang' aquí.
-export const getMeteocatAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinCataloniaBoundingBox(lat, lon)) return [];
-
-    const url = `${METEOCAT_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-
-    try {
-        const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`Meteocat Proxy Error: ${response.status}`);
-
-        const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-    } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'meteocat' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
-    }
-};
-
-// IPMA sempre respon en portuguès natiu (el JSON d'avisos no dona text
-// lliure traduït): el proxy ja fa tot el filtratge geogràfic (localitat més
-// propera -> idAreaAviso), no cal 'lang' aquí.
-export const getIpmaAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinPortugalBoundingBox(lat, lon)) return [];
-
-    const url = `${IPMA_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-
-    try {
-        const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`IPMA Proxy Error: ${response.status}`);
-
-        const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-    } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'ipma' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
-    }
-};
-
-// DWD sempre respon en alemany natiu (el JSON de warnapp_landkreise no dona
-// text lliure traduït): el proxy ja fa tot el filtratge geogràfic (districte
-// més proper -> WARNCELLID), no cal 'lang' aquí.
-export const getDwdAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinGermanyBoundingBox(lat, lon)) return [];
-
-    const url = `${DWD_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-
-    try {
-        const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`DWD Proxy Error: ${response.status}`);
-
-        const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-    } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'dwd' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
-    }
-};
-
-// Protezione Civile sempre respon en italià natiu (el butlletí no dona text
-// lliure traduït): el proxy ja fa tot el filtratge geogràfic (punt dins del
-// polígon TopoJSON de la zona d'avís), no cal 'lang' aquí.
-export const getItalyAlerts = async (lat: number, lon: number): Promise<OfficialAlert[]> => {
-    if (!isWithinItalyBoundingBox(lat, lon)) return [];
-
-    const url = `${ITALY_PROXY_PATH}?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-
-    try {
-        const response = await fetchWorker(url, TIMEOUT_MS);
-        if (!response.ok) throw new Error(`Italy Proxy Error: ${response.status}`);
-
-        const data: unknown = await response.json();
-        return parseProxyAlertResponse(data).sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
-
-    } catch (err: unknown) {
-        const isTimeout = err instanceof Error && err.name === 'AbortError';
-        if (!isTimeout) {
-            Sentry.captureException(err instanceof Error ? err : new Error(String(err)), {
-                tags: { service: SENTRY_TAGS.SERVICE_ALERTS_API, source: 'italy' },
-                extra: { lat, lon }
-            });
-        }
-        return [];
+        reportAlertsError(err, source, lat, lon);
+        return UNAVAILABLE;
     }
 };
 
@@ -405,22 +299,21 @@ const translateAlert = async (alert: OfficialAlert, targetLang: Language): Promi
 // cau fora de la seva capsa), així que en general és segur cridar-les totes
 // — EXCEPTE AEMET dins de Catalunya, on Meteocat el substitueix expressament
 // per evitar el mateix avís duplicat amb dues fonts.
-export const getAllOfficialAlerts = async (lat: number, lon: number, lang: Language): Promise<OfficialAlert[]> => {
-    const inCatalonia = isWithinCataloniaBoundingBox(lat, lon);
+export const getAllOfficialAlerts = async (lat: number, lon: number, lang: Language): Promise<OfficialAlertsResult> => {
+    const regional: ProxySource = isWithinCataloniaBoundingBox(lat, lon) ? 'meteocat' : 'aemet';
+    const proxySources: ProxySource[] = [regional, 'meteofrance', 'ipma', 'dwd', 'italy'];
 
-    const [nws, aemet, meteocat, meteofrance, ipma, dwd, italy] = await Promise.all([
-        getOfficialAlerts(lat, lon),
-        inCatalonia ? Promise.resolve([]) : getAemetAlerts(lat, lon, lang),
-        inCatalonia ? getMeteocatAlerts(lat, lon) : Promise.resolve([]),
-        getMeteoFranceAlerts(lat, lon),
-        getIpmaAlerts(lat, lon),
-        getDwdAlerts(lat, lon),
-        getItalyAlerts(lat, lon)
+    const results: Array<SourceAlerts & { source: AlertSource }> = await Promise.all([
+        ...proxySources.map(async (source) => ({ source, ...await getProxyAlerts(source, lat, lon, lang) })),
+        getNwsAlerts(lat, lon).then((result) => ({ source: 'nws' as const, ...result }))
     ]);
 
-    const merged = [...meteocat, ...aemet, ...meteofrance, ...ipma, ...dwd, ...italy, ...nws].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+    const merged = results.flatMap((r) => r.alerts).sort(bySeverity);
 
-    return Promise.all(merged.map((alert) =>
-        alert.textLang === lang ? alert : translateAlert(alert, lang)
-    ));
+    return {
+        alerts: await Promise.all(merged.map((alert) =>
+            alert.textLang === lang ? alert : translateAlert(alert, lang)
+        )),
+        unavailable: results.filter((r) => r.unavailable).map((r) => r.source)
+    };
 };
