@@ -1,8 +1,15 @@
 # Registre de canvis
 
-Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.94.0...v3.95.0](https://github.com/tonitapias/meteoai/compare/v3.94.0...v3.95.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
+Totes les novetats de MeteoToni AI, de la versió més recent a la més antiga. Cada versió té la seva etiqueta git (`vX.Y.Z`): per veure el codi d'una versió o comparar-ne dues, per exemple [v3.95.0...v3.96.0](https://github.com/tonitapias/meteoai/compare/v3.95.0...v3.96.0). La *release* de GitHub és la de l'última versió i enllaça aquí.
 
 Les seccions «Millores publicades entre la vX i la vY» recullen el que es va publicar sense canviar de versió. Les de la v3.26.0 i la v3.9.9, al final, són les notes de les primeres *releases*, tal com es van escriure.
+
+## 🛡️ Novetats de la v3.96.0: avisos oficials, també quan la font no respon
+
+- **Una font de reserva per a Espanya i Alemanya.** Quan el servei de dades d'AEMET o el de DWD no responen, l'app mostra igualment els avisos: els agafa del web d'AEMET o de Bright Sky, que redistribueix les dades del DWD. El Cap d'Any del 2027, amb AEMET sense respondre, València tenia un avís taronja per vent i l'app no en deia res.
+- **«No s'han pogut consultar els avisos oficials».** Fins ara, si la font fallava, l'app callava, igual que quan no hi ha cap avís. Ara ho diu en una línia, amb l'enllaç a la pàgina d'avisos de l'organisme, i ho torna a provar cada 2 minuts. Val per a totes les fonts: AEMET, Meteocat, Météo-France, IPMA, DWD, la Protezione Civile i l'NWS.
+- **Més avisos a Alemanya.** En alguns districtes, com el de Friburg, els avisos no sortien quan el DWD anava lent.
+- Als quatre idiomes.
 
 ## 📍 Novetats de la v3.95.0: toca el mapa i obre la previsió d'allà
 
